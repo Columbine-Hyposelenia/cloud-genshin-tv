@@ -14,7 +14,7 @@ public class KeyboardRouter {
     private int mLastKeyDevice = -1;
     private long mLastKeyTime;
     private boolean mGameMode;
-    private boolean mPcMode = true;
+    private boolean mPcMode = false;
 
     public KeyboardRouter(VirtualMouse mouse) {
         mMouse = mouse;
@@ -23,6 +23,7 @@ public class KeyboardRouter {
     public boolean route(KeyEvent event) {
         int keyCode = event.getKeyCode();
         int deviceId = event.getDeviceId();
+        boolean pcDevice = mPcMode && isPcDevice(deviceId);
 
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             mLastKeyCode = keyCode;
@@ -30,14 +31,13 @@ public class KeyboardRouter {
             mLastKeyTime = SystemClock.uptimeMillis();
         }
 
-        if (keyCode == KeyEvent.KEYCODE_F1) {
+        if (keyCode == KeyEvent.KEYCODE_F1 && !pcDevice) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 onMenuRequested.run();
             }
             return true;
         }
-        if (keyCode == KeyEvent.KEYCODE_F2
-                && !(mPcMode && isPcDevice(deviceId))) {
+        if (keyCode == KeyEvent.KEYCODE_F2 && !pcDevice) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 toggleGameMode();
             }
@@ -48,7 +48,7 @@ public class KeyboardRouter {
             registerKeyboard(deviceId);
         }
 
-        if (mPcMode && isPcDevice(deviceId)) {
+        if (pcDevice) {
             return false;
         }
 
