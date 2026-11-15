@@ -48,7 +48,6 @@ public class MainActivity extends Activity {
     private KeyboardRouter mKeyboardRouter;
     private ToolsMenu mToolsMenu;
     private DisplayFix mDisplayFix;
-    private LogServer mLogServer;
     private TextView mOverlay;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private int mCrashCount;
@@ -64,46 +63,28 @@ public class MainActivity extends Activity {
         }
     };
 
-    private final LogServer.Source mLogSource = new LogServer.Source() {
-        @Override
-        public String report() {
-            return buildReport();
-        }
-
-        @Override
-        public String liveLog() {
-            return readLogs();
-        }
-    };
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        boolean verbose = Diag.isVerbose(this);
-        if (verbose) {
-            EnvTool.applyVerboseLogging();
-        }
-        AppLog.start(this);
-
         mRoot = new FrameLayout(this);
         mRoot.setBackgroundColor(Color.BLACK);
         setContentView(mRoot);
 
-        buildEngine(verbose);
+        buildEngine();
         buildOverlay();
         buildInput();
         showStatus("正在打开云·原神…");
     }
 
-    private void buildEngine(boolean verbose) {
+    private void buildEngine() {
         GeckoRuntimeSettings runtimeSettings = new GeckoRuntimeSettings.Builder()
                 .javaScriptEnabled(true)
                 .webFontsEnabled(true)
                 .aboutConfigEnabled(true)
-                .consoleOutput(verbose)
-                .debugLogging(verbose)
+                .consoleOutput(false)
+                .debugLogging(false)
                 .contentBlocking(new ContentBlocking.Settings.Builder()
                         .antiTracking(ContentBlocking.AntiTracking.NONE)
                         .safeBrowsing(ContentBlocking.SafeBrowsing.NONE)
@@ -123,8 +104,6 @@ public class MainActivity extends Activity {
                 notification.dismiss();
             }
         });
-
-        mLogServer = LogServer.get(mLogSource);
 
         mGeckoView = new GeckoView(this);
         mGeckoView.setFocusable(true);
@@ -306,42 +285,6 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void showReport() {
-                openReport();
-            }
-
-            @Override
-            public String toggleLogServerLabel() {
-                return logServerLabel();
-            }
-
-            @Override
-            public String toggleLogServer() {
-                if (mLogServer.isRunning()) {
-                    mLogServer.stop();
-                } else {
-                    mLogServer.start();
-                }
-                return logServerLabel();
-            }
-
-            @Override
-            public String toggleVerbose() {
-                boolean next = !Diag.isVerbose(MainActivity.this);
-                Diag.setVerbose(MainActivity.this, next);
-                return "详细日志：" + (next ? "开启" : "关闭");
-            }
-
-            @Override
-            public void clearLogs() {
-                AppLog log = AppLog.get();
-                if (log != null) {
-                    log.clear();
-                }
-                showDismissable("日志已清空", 1500);
-            }
-
-            @Override
             public void restartEngine() {
                 restartApp();
             }
@@ -407,60 +350,6 @@ public class MainActivity extends Activity {
                         ? PixelFormat.TRANSLUCENT : PixelFormat.OPAQUE);
             }
         });
-    }
-
-    private String logServerLabel() {
-        if (mLogServer == null || !mLogServer.isRunning()) {
-            return "日志服务：关闭";
-        }
-        String address = mLogServer.address();
-        return "日志服务：" + (address.length() > 0 ? address : "运行中");
-    }
-
-    private void openReport() {
-        if (mDisplayFix != null) {
-            mDisplayFix.requestTelemetry();
-        }
-        showStatus("正在收集诊断信息…");
-        mHandler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                hideStatus();
-                ReportScreen.show(MainActivity.this, buildReport());
-            }
-        }, 500);
-    }
-
-    private String buildReport() {
-        return DeviceInfo.build(this,
-                mSession != null && mSession.isOpen(),
-                mKeyboardRouter != null ? mKeyboardRouter.keyboardCount() : 0,
-                keySummary());
-    }
-
-    private String keySummary() {
-        if (mKeyboardRouter == null) {
-            return "";
-        }
-        int lastKey = mKeyboardRouter.lastKeyCode();
-        if (lastKey < 0) {
-            return "";
-        }
-        long age = mKeyboardRouter.lastKeyAgeMillis();
-        return "last key: " + KeyEvent.keyCodeToString(lastKey)
-                + " from " + mKeyboardRouter.lastKeyDevice()
-                + " (" + (age >= 0 ? age + "ms ago" : "n/a") + ")";
-    }
-
-    private String readLogs() {
-        AppLog log = AppLog.get();
-        if (log == null) {
-            return "";
-        }
-        StringBuilder builder = new StringBuilder();
-        builder.append(log.readFile(log.oldFile(), 400000));
-        builder.append(log.readFile(log.liveFile(), 600000));
-        return builder.toString();
     }
 
     private String gameModeLabel() {

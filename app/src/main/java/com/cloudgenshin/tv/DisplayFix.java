@@ -48,7 +48,6 @@ public final class DisplayFix {
                         }
                     });
                     broadcastState(port);
-                    postToPort(port, "report", true);
                 }
             };
 
@@ -84,26 +83,9 @@ public final class DisplayFix {
         sRevealMode = sRevealMode + 1 >= REVEAL_COUNT ? 0 : sRevealMode + 1;
         persist(context);
         broadcastState();
-        requestTelemetry();
     }
 
     private void handleMessage(final Object message) {
-        if (!(message instanceof JSONObject)) {
-            return;
-        }
-        JSONObject json = (JSONObject) message;
-        if (!json.has("telemetry")) {
-            return;
-        }
-        JSONObject telemetry = json.optJSONObject("telemetry");
-        if (telemetry == null) {
-            return;
-        }
-        boolean isTop = telemetry.optBoolean("top", false);
-        JSONObject current = Diag.telemetry();
-        if (isTop || current == null || !current.optBoolean("top", false)) {
-            Diag.setTelemetry(telemetry);
-        }
     }
 
     public static boolean extensionLoaded() {
@@ -137,21 +119,6 @@ public final class DisplayFix {
             message.put("filter", "");
             message.put("geometry", "");
             message.put("revealMode", sRevealMode);
-            port.postMessage(message);
-        } catch (Exception ignored) {
-        }
-    }
-
-    public void requestTelemetry() {
-        for (WebExtension.Port port : mPorts) {
-            postToPort(port, "report", true);
-        }
-    }
-
-    private void postToPort(WebExtension.Port port, String key, Object value) {
-        try {
-            JSONObject message = new JSONObject();
-            message.put(key, value);
             port.postMessage(message);
         } catch (Exception ignored) {
         }

@@ -26,7 +26,7 @@ public final class EnginePrefs {
         prefs.put("media.allowed-to-play.enabled", true);
 
         prefs.put("media.peerconnection.video.h264_enabled", true);
-        prefs.put("media.peerconnection.video.vp9_enabled", true);
+        prefs.put("media.peerconnection.video.vp9_enabled", false);
         prefs.put("media.peerconnection.simulcast", false);
 
         prefs.put("webgl.disabled", false);

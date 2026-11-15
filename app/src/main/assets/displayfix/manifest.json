@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Display Fix",
   "version": "1.0",
-  "description": "Runtime brightness compensation for the cloud game video surface.",
+  "description": "Runtime reveal mode for the cloud game video surface.",
   "applications": {
     "gecko": {
       "id": "displayfix@cloudgenshin.tv"
@@ -14,22 +14,7 @@
   "permissions": [
     "tabs",
     "nativeMessaging",
-    "nativeMessagingFromContent",
     "geckoViewAddons",
     "<all_urls>"
-  ],
-  "content_scripts": [
-    {
-      "matches": [
-        "https://ys.mihoyo.com/*",
-        "https://*.mihoyo.com/*",
-        "https://*.mihyocdn.com/*",
-        "<all_urls>"
-      ],
-      "js": ["content.js"],
-      "all_frames": true,
-      "match_about_blank": true,
-      "run_at": "document_start"
-    }
   ]
 }

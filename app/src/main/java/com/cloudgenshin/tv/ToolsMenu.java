@@ -5,8 +5,6 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -21,16 +19,6 @@ public class ToolsMenu {
         void reloadPage();
 
         void clearCacheAndReload();
-
-        void showReport();
-
-        String toggleLogServerLabel();
-
-        String toggleLogServer();
-
-        String toggleVerbose();
-
-        void clearLogs();
 
         void restartEngine();
 
@@ -55,7 +43,6 @@ public class ToolsMenu {
 
     private final Context mContext;
     private final Host mHost;
-    private final Handler mHandler = new Handler(Looper.getMainLooper());
     private Dialog mDialog;
 
     public ToolsMenu(Context context, Host host) {
@@ -105,34 +92,6 @@ public class ToolsMenu {
             public void onClick(View view) {
                 mHost.togglePcMode();
                 ((TextView) view).setText(mHost.pcModeLabel());
-            }
-        });
-
-        addHeader(container, "诊断与日志");
-        addAction(container, "诊断报告", new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                dismiss();
-                mHost.showReport();
-            }
-        });
-        addCycle(container, mHost.toggleLogServerLabel(), new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                ((TextView) view).setText(mHost.toggleLogServer());
-            }
-        });
-        addCycle(container, verboseLabel(), new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                ((TextView) view).setText(mHost.toggleVerbose());
-                scheduleRestart();
-            }
-        });
-        addAction(container, "清空日志", new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                mHost.clearLogs();
             }
         });
 
@@ -199,24 +158,10 @@ public class ToolsMenu {
         }
     }
 
-    private void scheduleRestart() {
-        mHandler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                dismiss();
-                mHost.restartEngine();
-            }
-        }, 650);
-    }
-
     public void dismiss() {
         if (mDialog != null && mDialog.isShowing()) {
             mDialog.dismiss();
         }
-    }
-
-    private String verboseLabel() {
-        return "详细日志：" + (Diag.isVerbose(mContext) ? "开启" : "关闭");
     }
 
     private void addTitle(LinearLayout container, String text) {
