@@ -36,7 +36,8 @@ public class KeyboardRouter {
             }
             return true;
         }
-        if (keyCode == KeyEvent.KEYCODE_F2) {
+        if (keyCode == KeyEvent.KEYCODE_F2
+                && !(mPcMode && isPcDevice(deviceId))) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 toggleGameMode();
             }
@@ -47,7 +48,7 @@ public class KeyboardRouter {
             registerKeyboard(deviceId);
         }
 
-        if (mPcMode && isPhysicalKeyboard(deviceId)) {
+        if (mPcMode && isPcDevice(deviceId)) {
             return false;
         }
 
@@ -125,14 +126,18 @@ public class KeyboardRouter {
         return mPcMode;
     }
 
-    private boolean isPhysicalKeyboard(int deviceId) {
+    private boolean isPcDevice(int deviceId) {
         if (deviceId < 0) {
             return false;
         }
         try {
             InputDevice device = InputDevice.getDevice(deviceId);
-            return device != null
-                    && (device.getSources() & InputDevice.SOURCE_KEYBOARD) != 0;
+            if (device == null) {
+                return false;
+            }
+            int sources = device.getSources();
+            return (sources & InputDevice.SOURCE_KEYBOARD) != 0
+                    || (sources & InputDevice.SOURCE_MOUSE) != 0;
         } catch (Exception ignored) {
             return false;
         }
