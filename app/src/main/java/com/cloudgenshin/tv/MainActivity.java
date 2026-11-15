@@ -269,6 +269,8 @@ public class MainActivity extends Activity {
     private void buildInput() {
         mVirtualMouse = new VirtualMouse(mRoot, mGeckoView);
         mKeyboardRouter = new KeyboardRouter(mVirtualMouse);
+        mKeyboardRouter.setPcMode(getSharedPreferences("input_prefs", MODE_PRIVATE)
+                .getBoolean("pc_mode", true));
         mKeyboardRouter.onMenuRequested = new Runnable() {
             @Override
             public void run() {
@@ -360,6 +362,22 @@ public class MainActivity extends Activity {
             @Override
             public String gameModeLabel() {
                 return MainActivity.this.gameModeLabel();
+            }
+
+            @Override
+            public void togglePcMode() {
+                boolean next = !mKeyboardRouter.isPcMode();
+                getSharedPreferences("input_prefs", MODE_PRIVATE)
+                        .edit().putBoolean("pc_mode", next).apply();
+                mKeyboardRouter.setPcMode(next);
+            }
+
+            @Override
+            public String pcModeLabel() {
+                if (mKeyboardRouter.isPcMode()) {
+                    return "实体键鼠：开（默认）";
+                }
+                return "实体键鼠：关（遥控器模式）";
             }
 
             @Override

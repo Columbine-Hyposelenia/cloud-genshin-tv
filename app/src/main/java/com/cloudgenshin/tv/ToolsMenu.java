@@ -40,6 +40,10 @@ public class ToolsMenu {
 
         String gameModeLabel();
 
+        void togglePcMode();
+
+        String pcModeLabel();
+
         void exitApp();
     }
 
@@ -94,6 +98,13 @@ public class ToolsMenu {
             public void onClick(View view) {
                 mHost.toggleGameMode();
                 ((TextView) view).setText(mHost.gameModeLabel());
+            }
+        });
+        addCycle(container, mHost.pcModeLabel(), new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                mHost.togglePcMode();
+                ((TextView) view).setText(mHost.pcModeLabel());
             }
         });
 

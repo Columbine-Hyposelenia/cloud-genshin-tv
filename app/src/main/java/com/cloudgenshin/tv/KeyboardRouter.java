@@ -1,6 +1,7 @@
 package com.cloudgenshin.tv;
 
 import android.os.SystemClock;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 
 import java.util.HashSet;
@@ -13,6 +14,7 @@ public class KeyboardRouter {
     private int mLastKeyDevice = -1;
     private long mLastKeyTime;
     private boolean mGameMode;
+    private boolean mPcMode = true;
 
     public KeyboardRouter(VirtualMouse mouse) {
         mMouse = mouse;
@@ -43,6 +45,10 @@ public class KeyboardRouter {
 
         if (isKeyboardSignal(keyCode) && deviceId >= 0) {
             registerKeyboard(deviceId);
+        }
+
+        if (mPcMode && isPhysicalKeyboard(deviceId)) {
+            return false;
         }
 
         if (isKeyboardDevice(deviceId)) {
@@ -105,6 +111,31 @@ public class KeyboardRouter {
 
     public boolean isGameMode() {
         return mGameMode;
+    }
+
+    public void setPcMode(boolean enabled) {
+        mPcMode = enabled;
+        if (!enabled) {
+            mMouse.stopAll();
+            mMouse.hide();
+        }
+    }
+
+    public boolean isPcMode() {
+        return mPcMode;
+    }
+
+    private boolean isPhysicalKeyboard(int deviceId) {
+        if (deviceId < 0) {
+            return false;
+        }
+        try {
+            InputDevice device = InputDevice.getDevice(deviceId);
+            return device != null
+                    && (device.getSources() & InputDevice.SOURCE_KEYBOARD) != 0;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private void handleDpadDirection(KeyEvent event, int keyCode) {
