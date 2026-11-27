@@ -15,6 +15,7 @@ import android.os.SystemClock;
 import android.net.wifi.WifiManager;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -50,6 +51,8 @@ public class MainActivity extends Activity {
     private ToolsMenu mToolsMenu;
     private DisplayFix mDisplayFix;
     private TextView mOverlay;
+    private InputLogger mLogger;
+    private LogServer mLogServer;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private int mCrashCount;
     private boolean mOverlayDismissable;
@@ -66,10 +69,47 @@ public class MainActivity extends Activity {
         }
     };
 
+    private final InputLogger.State mInputState = new InputLogger.State() {
+        @Override
+        public boolean pcMode() {
+            return mKeyboardRouter != null && mKeyboardRouter.isPcMode();
+        }
+
+        @Override
+        public boolean gameMode() {
+            return mKeyboardRouter != null && mKeyboardRouter.isGameMode();
+        }
+
+        @Override
+        public boolean menuOpen() {
+            return mToolsMenu != null && mToolsMenu.isShowing();
+        }
+
+        @Override
+        public boolean sessionOpen() {
+            return mSession != null && mSession.isOpen();
+        }
+    };
+
+    private final LogServer.Source mLogSource = new LogServer.Source() {
+        @Override
+        public String report() {
+            return buildReport();
+        }
+
+        @Override
+        public String events() {
+            return readEvents();
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        mLogger = InputLogger.attach(this);
+        mLogServer = LogServer.get(mLogSource);
 
         WifiManager wifiManager = (WifiManager) getSystemService(WIFI_SERVICE);
         if (wifiManager != null) {
@@ -144,6 +184,24 @@ public class MainActivity extends Activity {
         mGeckoView = new GeckoView(this);
         mGeckoView.setFocusable(true);
         mGeckoView.setFocusableInTouchMode(true);
+        mGeckoView.setOnGenericMotionListener(new View.OnGenericMotionListener() {
+            @Override
+            public boolean onGenericMotion(View view, MotionEvent event) {
+                if (mLogger != null) {
+                    mLogger.logMotion(event, mInputState);
+                }
+                return false;
+            }
+        });
+        mGeckoView.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View view, MotionEvent event) {
+                if (mLogger != null) {
+                    mLogger.logMotion(event, mInputState);
+                }
+                return false;
+            }
+        });
         mGeckoView.setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW);
         mGeckoView.coverUntilFirstPaint(Color.BLACK);
         mRoot.addView(mGeckoView, new FrameLayout.LayoutParams(
@@ -357,6 +415,39 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void showReport() {
+                ReportScreen.show(MainActivity.this, buildReport());
+            }
+
+            @Override
+            public void viewEvents() {
+                ReportScreen.show(MainActivity.this, readEvents());
+            }
+
+            @Override
+            public String toggleLogServerLabel() {
+                return logServerLabel();
+            }
+
+            @Override
+            public String toggleLogServer() {
+                if (mLogServer.isRunning()) {
+                    mLogServer.stop();
+                } else {
+                    mLogServer.start();
+                }
+                return logServerLabel();
+            }
+
+            @Override
+            public void clearLogs() {
+                if (mLogger != null) {
+                    mLogger.clear();
+                }
+                showDismissable("事件日志已清空", 1500);
+            }
+
+            @Override
             public void exitApp() {
                 moveTaskToBack(true);
             }
@@ -390,6 +481,27 @@ public class MainActivity extends Activity {
             return "游戏模式：开（方向键转视角，L/确认攻击）";
         }
         return "游戏模式：关";
+    }
+
+    private String buildReport() {
+        return DeviceInfo.build(this,
+                mSession != null && mSession.isOpen(),
+                mKeyboardRouter != null ? mKeyboardRouter.keyboardCount() : 0);
+    }
+
+    private String readEvents() {
+        if (mLogger == null) {
+            return "";
+        }
+        return mLogger.readAll(600000);
+    }
+
+    private String logServerLabel() {
+        if (mLogServer == null || !mLogServer.isRunning()) {
+            return "日志服务：关闭";
+        }
+        String address = mLogServer.address();
+        return "日志服务：" + (address.length() > 0 ? address : "运行中");
     }
 
     private void showStatus(final String text) {
@@ -451,21 +563,30 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        boolean result;
+        String route;
         if (mToolsMenu != null && mToolsMenu.isShowing()) {
-            return super.dispatchKeyEvent(event);
-        }
-        if (mOverlayDismissable && mOverlay != null
+            result = super.dispatchKeyEvent(event);
+            route = "menu";
+        } else if (mOverlayDismissable && mOverlay != null
                 && mOverlay.getVisibility() == View.VISIBLE
                 && event.getAction() == KeyEvent.ACTION_DOWN) {
             mOverlayDismissable = false;
             mHandler.removeCallbacks(mOverlayTimeout);
             hideStatus();
-            return true;
+            result = true;
+            route = "overlay";
+        } else if (mKeyboardRouter != null && mKeyboardRouter.route(event)) {
+            result = true;
+            route = "consumed";
+        } else {
+            result = super.dispatchKeyEvent(event);
+            route = "passed";
         }
-        if (mKeyboardRouter != null && mKeyboardRouter.route(event)) {
-            return true;
+        if (mLogger != null) {
+            mLogger.logKey(event, mInputState, route);
         }
-        return super.dispatchKeyEvent(event);
+        return result;
     }
 
     @Override

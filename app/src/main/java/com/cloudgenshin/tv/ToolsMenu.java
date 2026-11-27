@@ -32,6 +32,16 @@ public class ToolsMenu {
 
         String pcModeLabel();
 
+        void showReport();
+
+        void viewEvents();
+
+        String toggleLogServerLabel();
+
+        String toggleLogServer();
+
+        void clearLogs();
+
         void exitApp();
     }
 
@@ -92,6 +102,34 @@ public class ToolsMenu {
             public void onClick(View view) {
                 mHost.togglePcMode();
                 ((TextView) view).setText(mHost.pcModeLabel());
+            }
+        });
+
+        addHeader(container, "诊断与日志");
+        addAction(container, "诊断报告", new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                dismiss();
+                mHost.showReport();
+            }
+        });
+        addAction(container, "输入事件日志", new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                dismiss();
+                mHost.viewEvents();
+            }
+        });
+        addCycle(container, mHost.toggleLogServerLabel(), new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                ((TextView) view).setText(mHost.toggleLogServer());
+            }
+        });
+        addAction(container, "清空事件日志", new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                mHost.clearLogs();
             }
         });
 
