@@ -91,15 +91,27 @@ public class MainActivity extends Activity {
         }
     };
 
+    private final Object mReportLock = new Object();
+
     private final LogServer.Source mLogSource = new LogServer.Source() {
         @Override
         public String report() {
-            return buildReport();
+            return runOnMainSync(new java.util.concurrent.Callable<String>() {
+                @Override
+                public String call() {
+                    return buildReport();
+                }
+            });
         }
 
         @Override
         public String events() {
-            return readEvents();
+            return runOnMainSync(new java.util.concurrent.Callable<String>() {
+                @Override
+                public String call() {
+                    return readEvents();
+                }
+            });
         }
     };
 
@@ -481,6 +493,49 @@ public class MainActivity extends Activity {
             return "游戏模式：开（方向键转视角，L/确认攻击）";
         }
         return "游戏模式：关";
+    }
+
+    private String runOnMainSync(java.util.concurrent.Callable<String> task) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            try {
+                return task.call();
+            } catch (Exception e) {
+                return "task failed: " + e.getClass().getName() + ": " + e.getMessage();
+            }
+        }
+        final String[] holder = new String[1];
+        final Exception[] error = new Exception[1];
+        mHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    holder[0] = task.call();
+                } catch (Exception e) {
+                    error[0] = e;
+                }
+                synchronized (mReportLock) {
+                    mReportLock.notifyAll();
+                }
+            }
+        });
+        synchronized (mReportLock) {
+            long deadline = SystemClock.elapsedRealtime() + 1000;
+            while (holder[0] == null && error[0] == null) {
+                long wait = deadline - SystemClock.elapsedRealtime();
+                if (wait <= 0) {
+                    break;
+                }
+                try {
+                    mReportLock.wait(wait);
+                } catch (InterruptedException ignored) {
+                    break;
+                }
+            }
+        }
+        if (error[0] != null) {
+            return "task failed: " + error[0].getClass().getName() + ": " + error[0].getMessage();
+        }
+        return holder[0] != null ? holder[0] : "report timed out on main thread";
     }
 
     private String buildReport() {
