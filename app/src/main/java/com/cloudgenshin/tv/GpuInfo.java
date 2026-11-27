@@ -45,6 +45,14 @@ public final class GpuInfo {
     }
 
     public static GpuInfo collect() {
+        try {
+            return collectInner();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static GpuInfo collectInner() {
         EGL10 egl = (EGL10) javax.microedition.khronos.egl.EGLContext.getEGL();
         EGLDisplay display = egl.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY);
         if (display == EGL10.EGL_NO_DISPLAY) {

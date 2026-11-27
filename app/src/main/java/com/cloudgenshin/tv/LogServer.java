@@ -25,6 +25,7 @@ public final class LogServer {
     private Thread mThread;
     private volatile boolean mRunning;
     private int mPort;
+    private String mLastError;
 
     private LogServer(Source source) {
         mSource = source;
@@ -41,6 +42,7 @@ public final class LogServer {
         if (mRunning) {
             return true;
         }
+        mLastError = null;
         for (int port : PORTS) {
             try {
                 mSocket = new ServerSocket(port);
@@ -48,6 +50,7 @@ public final class LogServer {
                 break;
             } catch (Exception e) {
                 mSocket = null;
+                mLastError = e.getMessage();
             }
         }
         if (mSocket == null) {
@@ -84,10 +87,18 @@ public final class LogServer {
         return mRunning;
     }
 
+    public int port() {
+        return mPort;
+    }
+
+    public String lastError() {
+        return mLastError;
+    }
+
     public String address() {
         String ip = lanIp();
         if (ip == null) {
-            return "";
+            return "port " + mPort + " (no LAN ip)";
         }
         return "http://" + ip + ":" + mPort + "/";
     }
@@ -112,44 +123,59 @@ public final class LogServer {
         }
     }
 
-    private void handle(Socket client) throws Exception {
-        BufferedReader reader = new BufferedReader(new InputStreamReader(
-                client.getInputStream()));
-        String requestLine = reader.readLine();
-        String path = "/";
-        if (requestLine != null) {
-            String[] parts = requestLine.split(" ");
-            if (parts.length >= 2) {
-                path = parts[1];
+    private void handle(Socket client) {
+        int status = 200;
+        String body;
+        try {
+            BufferedReader reader = new BufferedReader(new InputStreamReader(
+                    client.getInputStream()));
+            String requestLine = reader.readLine();
+            String path = "/";
+            if (requestLine != null) {
+                String[] parts = requestLine.split(" ");
+                if (parts.length >= 2) {
+                    path = parts[1];
+                }
             }
+            String headerLine;
+            while ((headerLine = reader.readLine()) != null && headerLine.length() > 0) {
+            }
+            body = route(path);
+        } catch (Throwable t) {
+            status = 500;
+            body = "request failed: " + t.getClass().getName() + ": " + t.getMessage();
         }
-        String headerLine;
-        while ((headerLine = reader.readLine()) != null && headerLine.length() > 0) {
-        }
+        writeResponse(client, status, body);
+    }
 
-        String body = route(path);
-        byte[] data = body.getBytes("UTF-8");
-        OutputStream out = client.getOutputStream();
-        out.write(("HTTP/1.0 200 OK\r\n"
-                + "Content-Type: text/plain; charset=utf-8\r\n"
-                + "Content-Length: " + data.length + "\r\n"
-                + "Connection: close\r\n\r\n").getBytes("UTF-8"));
-        out.write(data);
-        out.flush();
+    private void writeResponse(Socket client, int status, String body) {
+        try {
+            byte[] data = body.getBytes("UTF-8");
+            OutputStream out = client.getOutputStream();
+            String statusText = status == 200 ? "200 OK" : "500 Internal Server Error";
+            out.write(("HTTP/1.0 " + statusText + "\r\n"
+                    + "Content-Type: text/plain; charset=utf-8\r\n"
+                    + "Content-Length: " + data.length + "\r\n"
+                    + "Connection: close\r\n\r\n").getBytes("UTF-8"));
+            out.write(data);
+            out.flush();
+        } catch (Throwable ignored) {
+        }
     }
 
     private String route(String path) {
-        int query = path.indexOf('?');
-        if (query >= 0) {
-            path = path.substring(0, query);
-        }
-        if (path.startsWith("/events")) {
-            return mSource.events();
-        }
-        if (path.startsWith("/report")) {
+        try {
+            int query = path.indexOf('?');
+            if (query >= 0) {
+                path = path.substring(0, query);
+            }
+            if (path.startsWith("/events")) {
+                return mSource.events();
+            }
             return mSource.report();
+        } catch (Throwable t) {
+            return "source failed: " + t.getClass().getName() + ": " + t.getMessage();
         }
-        return mSource.report();
     }
 
     private static String lanIp() {

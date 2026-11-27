@@ -497,11 +497,18 @@ public class MainActivity extends Activity {
     }
 
     private String logServerLabel() {
-        if (mLogServer == null || !mLogServer.isRunning()) {
+        if (mLogServer == null) {
             return "日志服务：关闭";
         }
-        String address = mLogServer.address();
-        return "日志服务：" + (address.length() > 0 ? address : "运行中");
+        if (mLogServer.isRunning()) {
+            String address = mLogServer.address();
+            return "日志服务：" + (address.length() > 0 ? address : "运行中");
+        }
+        String error = mLogServer.lastError();
+        if (error != null && error.length() > 0) {
+            return "日志服务：端口不可用 (" + error + ")";
+        }
+        return "日志服务：关闭";
     }
 
     private void showStatus(final String text) {

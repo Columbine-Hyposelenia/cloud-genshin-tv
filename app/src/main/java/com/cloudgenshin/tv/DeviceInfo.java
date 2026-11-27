@@ -14,6 +14,17 @@ public final class DeviceInfo {
 
     public static String build(Context context, boolean sessionOpen, int keyboardCount) {
         StringBuilder out = new StringBuilder();
+        try {
+            buildBody(context, out, sessionOpen, keyboardCount);
+        } catch (Throwable t) {
+            out.append("\n[report partial] ").append(t.getClass().getName())
+                    .append(": ").append(t.getMessage()).append('\n');
+        }
+        return out.toString();
+    }
+
+    private static void buildBody(Context context, StringBuilder out, boolean sessionOpen,
+            int keyboardCount) {
         GpuInfo gpu = GpuInfo.collect();
         InputLogger logger = InputLogger.get();
 
@@ -61,8 +72,6 @@ public final class DeviceInfo {
 
         header(out, "INPUT DEVICES");
         inputDevices(out);
-
-        return out.toString();
     }
 
     private static void inputDevices(StringBuilder out) {
