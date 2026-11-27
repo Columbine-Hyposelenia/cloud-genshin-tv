@@ -28,6 +28,7 @@ public final class EnginePrefs {
         prefs.put("media.peerconnection.video.h264_enabled", true);
         prefs.put("media.peerconnection.video.vp9_enabled", false);
         prefs.put("media.peerconnection.simulcast", false);
+        prefs.put("media.webrtc.codec.video.av1.enabled", false);
 
         prefs.put("webgl.disabled", false);
         prefs.put("webgl.enable-webgl2", true);
@@ -38,6 +39,11 @@ public final class EnginePrefs {
 
         prefs.put("full-screen-api.enabled", true);
         prefs.put("full-screen-api.allow-trusted-requests-only", false);
+
+        prefs.put("image.cache.size", 4194304);
+        prefs.put("browser.cache.memory.capacity", 6144);
+        prefs.put("browser.cache.disk.smart_size.enabled", false);
+        prefs.put("browser.cache.disk.capacity", 40960);
 
         File file = new File(context.getFilesDir(), FILE_NAME);
         FileOutputStream out = null;

@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.net.wifi.WifiManager;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -52,6 +53,8 @@ public class MainActivity extends Activity {
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private int mCrashCount;
     private boolean mOverlayDismissable;
+    private WifiManager.WifiLock mWifiLock;
+    private boolean mWifiLockHeld;
 
     private final Runnable mOverlayTimeout = new Runnable() {
         @Override
@@ -68,6 +71,13 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        WifiManager wifiManager = (WifiManager) getSystemService(WIFI_SERVICE);
+        if (wifiManager != null) {
+            mWifiLock = wifiManager.createWifiLock(
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF, "cloudgenshin-wifi");
+            mWifiLock.setReferenceCounted(false);
+        }
+
         mRoot = new FrameLayout(this);
         mRoot.setBackgroundColor(Color.BLACK);
         setContentView(mRoot);
@@ -76,6 +86,32 @@ public class MainActivity extends Activity {
         buildOverlay();
         buildInput();
         showStatus("正在打开云·原神…");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        acquireWifiLock();
+    }
+
+    @Override
+    protected void onPause() {
+        releaseWifiLock();
+        super.onPause();
+    }
+
+    private void acquireWifiLock() {
+        if (mWifiLock != null && !mWifiLockHeld) {
+            mWifiLock.acquire();
+            mWifiLockHeld = true;
+        }
+    }
+
+    private void releaseWifiLock() {
+        if (mWifiLock != null && mWifiLockHeld) {
+            mWifiLock.release();
+            mWifiLockHeld = false;
+        }
     }
 
     private void buildEngine() {
