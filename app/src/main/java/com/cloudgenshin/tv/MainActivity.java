@@ -137,7 +137,24 @@ public class MainActivity extends Activity {
         buildEngine();
         buildOverlay();
         buildInput();
+        startService(new Intent(this, KeepAliveService.class));
         showStatus("正在打开云·原神…");
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (mSession != null) {
+            mSession.setActive(true);
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (mSession != null) {
+            mSession.setActive(false);
+        }
     }
 
     @Override
