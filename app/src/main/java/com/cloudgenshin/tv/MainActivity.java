@@ -548,7 +548,7 @@ public class MainActivity extends Activity {
         if (mLogger == null) {
             return "";
         }
-        return mLogger.readAll(600000);
+        return mLogger.readAll();
     }
 
     private String logServerLabel() {

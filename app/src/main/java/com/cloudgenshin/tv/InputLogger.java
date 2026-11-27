@@ -373,6 +373,13 @@ public final class InputLogger {
         return builder.toString();
     }
 
+    public String readAll() {
+        StringBuilder builder = new StringBuilder();
+        builder.append(readFile(mOld, 0));
+        builder.append(readFile(mLive, 0));
+        return builder.toString();
+    }
+
     public String readFile(File file, int maxChars) {
         if (file == null || !file.exists()) {
             return "";
