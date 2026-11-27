@@ -72,6 +72,14 @@ public final class DeviceInfo {
 
         header(out, "INPUT DEVICES");
         inputDevices(out);
+
+        header(out, "EVENT LOG TAIL");
+        if (logger != null) {
+            String tail = logger.readAll(30000);
+            wrap(out, tail.length() > 0 ? tail : "(empty)");
+        } else {
+            wrap(out, "(logger unavailable)");
+        }
     }
 
     private static void inputDevices(StringBuilder out) {
