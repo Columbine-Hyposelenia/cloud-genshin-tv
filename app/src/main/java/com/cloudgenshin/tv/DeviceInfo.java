@@ -72,6 +72,10 @@ public final class DeviceInfo {
         header(out, "EXTENSION");
         line(out, "loaded", String.valueOf(DisplayFix.extensionLoaded()));
         line(out, "port connected", String.valueOf(DisplayFix.portConnected()));
+        line(out, "probe present", String.valueOf(DisplayFix.probePresent()));
+        line(out, "probe frames", String.valueOf(DisplayFix.probeFrames()));
+        line(out, "probe lastEventAt", String.valueOf(DisplayFix.probeLastEventAt()));
+        line(out, "probe url", DisplayFix.probeUrl());
         line(out, "reveal mode", String.valueOf(DisplayFix.revealMode()));
 
         header(out, "MEMORY");

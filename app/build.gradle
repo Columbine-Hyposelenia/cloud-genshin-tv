@@ -19,8 +19,8 @@ android {
         applicationId 'com.cloudgenshin.tv'
         minSdk 21
         targetSdk 22
-        versionCode 19
-        versionName '1.0.13-diagfull1'
+        versionCode 20
+        versionName '1.0.14-diagprobe1'
         ndk {
             abiFilters 'armeabi-v7a'
         }

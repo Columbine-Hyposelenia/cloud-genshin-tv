@@ -3,6 +3,7 @@ package com.cloudgenshin.tv;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
@@ -22,6 +23,10 @@ public final class DisplayFix {
     private static volatile int sRevealMode;
     private static volatile boolean sExtensionLoaded;
     private static volatile boolean sPortConnected;
+    private static volatile boolean sProbePresent;
+    private static volatile int sProbeFrames;
+    private static volatile long sProbeLastEventAt;
+    private static volatile String sProbeUrl = "";
 
     private final GeckoRuntime mRuntime;
     private final CopyOnWriteArrayList<WebExtension.Port> mPorts =
@@ -45,6 +50,9 @@ public final class DisplayFix {
                         public void onDisconnect(final WebExtension.Port disconnected) {
                             mPorts.remove(disconnected);
                             sPortConnected = !mPorts.isEmpty();
+                            if (!sPortConnected) {
+                                resetProbeState();
+                            }
                         }
                     });
                     broadcastState(port);
@@ -91,9 +99,48 @@ public final class DisplayFix {
                 JSONObject json = (JSONObject) message;
                 String type = json.optString("type", "");
                 if ("inputProbe".equals(type)) {
+                    String payload = json.optString("payload", "");
+                    updateProbeState(payload);
                     InputLogger logger = InputLogger.get();
                     if (logger != null) {
-                        logger.logEvent("WEB input " + json.optString("payload", ""));
+                        logger.logEvent("WEB input " + payload);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void resetProbeState() {
+        sProbePresent = false;
+        sProbeFrames = 0;
+        sProbeLastEventAt = 0;
+        sProbeUrl = "";
+    }
+
+    private void updateProbeState(final String payload) {
+        try {
+            JSONObject body = new JSONObject(payload);
+            String summaryText = body.optString("summary", "");
+            JSONObject summary = summaryText.isEmpty()
+                    ? body : new JSONObject(summaryText);
+            sProbePresent = summary.optInt("present", 0) == 1
+                    || summary.has("counts");
+            sProbeFrames = summary.optInt("frames", 0);
+            sProbeLastEventAt = summary.optLong("lastEventAt", 0);
+            sProbeUrl = summary.optString("url", "");
+            JSONArray frames = body.optJSONArray("frames");
+            if (frames != null && frames.length() > 0) {
+                sProbeFrames = frames.length();
+                for (int index = 0; index < frames.length(); index++) {
+                    JSONObject frame = frames.optJSONObject(index);
+                    if (frame != null && frame.optInt("present", 0) == 1) {
+                        sProbePresent = true;
+                        sProbeLastEventAt = Math.max(sProbeLastEventAt,
+                                frame.optLong("lastEventAt", 0));
+                        if (frame.optString("url", "").length() > 0) {
+                            sProbeUrl = frame.optString("url", "");
+                        }
                     }
                 }
             }
@@ -107,6 +154,22 @@ public final class DisplayFix {
 
     public static boolean portConnected() {
         return sPortConnected;
+    }
+
+    public static boolean probePresent() {
+        return sProbePresent;
+    }
+
+    public static int probeFrames() {
+        return sProbeFrames;
+    }
+
+    public static long probeLastEventAt() {
+        return sProbeLastEventAt;
+    }
+
+    public static String probeUrl() {
+        return sProbeUrl;
     }
 
     public static int revealMode() {
