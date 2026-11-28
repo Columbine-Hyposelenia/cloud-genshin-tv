@@ -58,6 +58,18 @@ public class MainActivity extends Activity {
     private boolean mOverlayDismissable;
     private WifiManager.WifiLock mWifiLock;
     private boolean mWifiLockHeld;
+    private final Runnable mBackgroundProbe3s = new Runnable() {
+        @Override
+        public void run() {
+            logProcess("background-3500ms");
+        }
+    };
+    private final Runnable mBackgroundProbe10s = new Runnable() {
+        @Override
+        public void run() {
+            logProcess("background-11000ms");
+        }
+    };
 
     private final Runnable mOverlayTimeout = new Runnable() {
         @Override
@@ -121,6 +133,7 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         mLogger = InputLogger.attach(this);
+        mLogger.logEvent("APP onCreate");
         mLogServer = LogServer.get(mLogSource);
 
         WifiManager wifiManager = (WifiManager) getSystemService(WIFI_SERVICE);
@@ -144,9 +157,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        mHandler.removeCallbacks(mBackgroundProbe3s);
+        mHandler.removeCallbacks(mBackgroundProbe10s);
         if (mSession != null) {
             mSession.setActive(true);
         }
+        logEvent("LIFECYCLE onStart " + focusSnapshot());
+        logProcess("foreground");
     }
 
     @Override
@@ -155,18 +172,44 @@ public class MainActivity extends Activity {
         if (mSession != null) {
             mSession.setActive(false);
         }
+        logEvent("LIFECYCLE onStop " + focusSnapshot());
+        logProcess("background");
+        mHandler.postDelayed(mBackgroundProbe3s, 3500L);
+        mHandler.postDelayed(mBackgroundProbe10s, 11000L);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         acquireWifiLock();
+        logEvent("LIFECYCLE onResume " + focusSnapshot());
     }
 
     @Override
     protected void onPause() {
+        logEvent("LIFECYCLE onPause " + focusSnapshot());
         releaseWifiLock();
         super.onPause();
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        logEvent("MEMORY onTrimMemory level=" + level);
+        logProcess("trim-" + level);
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        logEvent("MEMORY onLowMemory");
+        logProcess("low-memory");
+    }
+
+    @Override
+    protected void onDestroy() {
+        logEvent("LIFECYCLE onDestroy");
+        super.onDestroy();
     }
 
     private void acquireWifiLock() {
@@ -217,7 +260,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean onGenericMotion(View view, MotionEvent event) {
                 if (mLogger != null) {
-                    mLogger.logMotion(event, mInputState);
+                    mLogger.logMotion(event, mInputState, "gecko-generic");
                 }
                 return false;
             }
@@ -226,7 +269,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean onTouch(View view, MotionEvent event) {
                 if (mLogger != null) {
-                    mLogger.logMotion(event, mInputState);
+                    mLogger.logMotion(event, mInputState, "gecko-touch");
                 }
                 return false;
             }
@@ -265,6 +308,7 @@ public class MainActivity extends Activity {
         }
         mDisplayFix.bindToSession(mSession);
         mGeckoView.requestFocus();
+        logEvent("SESSION launch " + focusSnapshot());
         mSession.loadUri(TARGET_URL);
     }
 
@@ -276,23 +320,32 @@ public class MainActivity extends Activity {
 
             @Override
             public void onFullScreen(GeckoSession session, boolean fullScreen) {
+                logEvent("SESSION fullScreen=" + (fullScreen ? 1 : 0));
                 if (fullScreen) {
                     mVirtualMouse.hide();
                 }
             }
 
             @Override
+            public void onFocusRequest(GeckoSession session) {
+                logEvent("SESSION domFocusRequest " + focusSnapshot());
+            }
+
+            @Override
             public void onCloseRequest(GeckoSession session) {
+                logEvent("SESSION closeRequest");
                 moveTaskToBack(true);
             }
 
             @Override
             public void onCrash(GeckoSession session) {
+                logEvent("SESSION crash");
                 recoverContent("网页进程崩溃，正在自动恢复…");
             }
 
             @Override
             public void onKill(GeckoSession session) {
+                logEvent("SESSION kill");
                 recoverContent("系统内存不足，网页被终止，正在恢复…");
             }
         });
@@ -300,11 +353,13 @@ public class MainActivity extends Activity {
         mSession.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override
             public void onPageStart(GeckoSession session, String url) {
+                logEvent("PAGE start");
                 showStatus("正在加载云·原神…");
             }
 
             @Override
             public void onPageStop(GeckoSession session, boolean success) {
+                logEvent("PAGE stop success=" + (success ? 1 : 0) + ' ' + focusSnapshot());
                 if (success) {
                     hideStatus();
                 }
@@ -327,6 +382,7 @@ public class MainActivity extends Activity {
 
     private void recoverContent(final String message) {
         mCrashCount++;
+        logEvent("SESSION recover count=" + mCrashCount);
         showStatus(message);
         if (mCrashCount > 2) {
             mHandler.postDelayed(new Runnable() {
@@ -381,11 +437,19 @@ public class MainActivity extends Activity {
         mKeyboardRouter.onBackRequested = new Runnable() {
             @Override
             public void run() {
+                logEvent("ROUTE backRequested sessionOpen="
+                        + (mSession != null && mSession.isOpen() ? 1 : 0));
                 if (mSession != null && mSession.isOpen()) {
                     mSession.goBack();
                 } else {
                     moveTaskToBack(true);
                 }
+            }
+        };
+        mKeyboardRouter.onGameModeChanged = new Runnable() {
+            @Override
+            public void run() {
+                logEvent("MODE game=" + (mKeyboardRouter.isGameMode() ? 1 : 0));
             }
         };
         mToolsMenu = new ToolsMenu(this, new ToolsMenu.Host() {
@@ -433,6 +497,7 @@ public class MainActivity extends Activity {
             public void togglePcMode() {
                 boolean next = !mKeyboardRouter.isPcMode();
                 mKeyboardRouter.setPcMode(next);
+                logEvent("MODE pc=" + (next ? 1 : 0));
             }
 
             @Override
@@ -555,6 +620,23 @@ public class MainActivity extends Activity {
         return holder[0] != null ? holder[0] : "report timed out on main thread";
     }
 
+    private void logEvent(String text) {
+        if (mLogger != null) {
+            mLogger.logEvent(text);
+        }
+    }
+
+    private void logProcess(String point) {
+        logEvent("PROC point=" + point + ' ' + DeviceInfo.processSnapshot(this));
+    }
+
+    private String focusSnapshot() {
+        return "windowFocus=" + (hasWindowFocus() ? 1 : 0)
+                + " geckoFocus=" + (mGeckoView != null && mGeckoView.hasFocus() ? 1 : 0)
+                + " rootFocus=" + (mRoot != null && mRoot.hasFocus() ? 1 : 0)
+                + " sessionOpen=" + (mSession != null && mSession.isOpen() ? 1 : 0);
+    }
+
     private String buildReport() {
         return DeviceInfo.build(this,
                 mSession != null && mSession.isOpen(),
@@ -669,8 +751,25 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (mLogger != null) {
+            mLogger.logMotion(event, mInputState, "activity-generic");
+        }
+        return super.dispatchGenericMotionEvent(event);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (mLogger != null) {
+            mLogger.logMotion(event, mInputState, "activity-touch");
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
+    @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        logEvent("FOCUS changed " + focusSnapshot());
         if (hasFocus && mSession != null) {
             mSession.setActive(true);
         }

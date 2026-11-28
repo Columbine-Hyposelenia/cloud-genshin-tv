@@ -1,12 +1,20 @@
 package com.cloudgenshin.tv;
 
+import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.os.Build;
+import android.os.Process;
 import android.util.DisplayMetrics;
 import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.view.WindowManager;
+
+import java.io.FileInputStream;
+import java.util.List;
 
 public final class DeviceInfo {
     private DeviceInfo() {
@@ -34,6 +42,13 @@ public final class DeviceInfo {
         if (logger != null) {
             line(out, "event count", String.valueOf(logger.eventCount()));
             line(out, "live file bytes", String.valueOf(logger.liveBytes()));
+            line(out, "motion sampling", logger.motionStats());
+            line(out, "buttons still held", logger.buttonSnapshot());
+        }
+        if (context instanceof Activity) {
+            Activity activity = (Activity) context;
+            line(out, "window focus", String.valueOf(activity.hasWindowFocus()));
+            line(out, "activity finishing", String.valueOf(activity.isFinishing()));
         }
 
         header(out, "APPLICATION");
@@ -57,8 +72,14 @@ public final class DeviceInfo {
         header(out, "DISPLAY");
         display(context, out);
 
+        header(out, "UI MODE");
+        uiMode(context, out);
+
         header(out, "MEMORY");
         memory(context, out);
+
+        header(out, "PROCESS SNAPSHOT");
+        wrap(out, processSnapshot(context));
 
         header(out, "GPU / GL");
         if (gpu != null) {
@@ -100,11 +121,34 @@ public final class DeviceInfo {
             StringBuilder entry = new StringBuilder();
             entry.append("id=").append(id)
                     .append(" name=\"").append(device.getName()).append('"')
+                    .append(" descriptor=\"").append(device.getDescriptor()).append('"')
                     .append(" sources=0x").append(Integer.toHexString(device.getSources()))
-                    .append(" keyboard=")
-                    .append((device.getSources() & InputDevice.SOURCE_KEYBOARD) != 0);
+                    .append(" vendor=").append(device.getVendorId())
+                    .append(" product=").append(device.getProductId())
+                    .append(" controller=").append(device.getControllerNumber())
+                    .append(" keyboardType=").append(device.getKeyboardType())
+                    .append(" virtual=").append(device.isVirtual())
+                    .append(" vscrollRange=")
+                    .append(device.getMotionRange(MotionEvent.AXIS_VSCROLL,
+                            InputDevice.SOURCE_MOUSE) != null);
             wrap(out, entry.toString());
         }
+    }
+
+    private static void uiMode(Context context, StringBuilder out) {
+        Configuration configuration = context.getResources().getConfiguration();
+        int type = configuration.uiMode & Configuration.UI_MODE_TYPE_MASK;
+        line(out, "uiMode raw", "0x" + Integer.toHexString(configuration.uiMode));
+        line(out, "type", String.valueOf(type));
+        line(out, "television", String.valueOf(type == Configuration.UI_MODE_TYPE_TELEVISION));
+        line(out, "night", String.valueOf(
+                (configuration.uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                        == Configuration.UI_MODE_NIGHT_YES));
+        PackageManager manager = context.getPackageManager();
+        line(out, "feature television", String.valueOf(
+                manager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)));
+        line(out, "feature leanback", String.valueOf(
+                manager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)));
     }
 
     private static void display(Context context, StringBuilder out) {
@@ -140,6 +184,69 @@ public final class DeviceInfo {
         line(out, "jvm max", mb((long) runtime.maxMemory()));
         line(out, "jvm total", mb(runtime.totalMemory()));
         line(out, "jvm free", mb(runtime.freeMemory()));
+    }
+
+    public static String processSnapshot(Context context) {
+        StringBuilder out = new StringBuilder();
+        int selfPid = Process.myPid();
+        out.append("selfPid=").append(selfPid)
+                .append(" selfOomAdj=").append(readProcNumber(selfPid, "oom_adj"))
+                .append(" selfOomScoreAdj=").append(readProcNumber(selfPid, "oom_score_adj"));
+        try {
+            ActivityManager manager = (ActivityManager) context.getSystemService(
+                    Context.ACTIVITY_SERVICE);
+            ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+            manager.getMemoryInfo(memory);
+            out.append(" availMb=").append(memory.availMem / 1024L / 1024L)
+                    .append(" lowMemory=").append(memory.lowMemory ? 1 : 0);
+            List<ActivityManager.RunningAppProcessInfo> processes =
+                    manager.getRunningAppProcesses();
+            if (processes != null) {
+                String prefix = context.getPackageName() + ':';
+                for (ActivityManager.RunningAppProcessInfo info : processes) {
+                    if (info.processName == null) {
+                        continue;
+                    }
+                    if (!info.processName.equals(context.getPackageName())
+                            && !info.processName.startsWith(prefix)) {
+                        continue;
+                    }
+                    out.append(" proc=").append(info.processName)
+                            .append("[pid=").append(info.pid)
+                            .append(" importance=").append(info.importance)
+                            .append(" lru=").append(info.lru)
+                            .append(" oomAdj=").append(readProcNumber(info.pid, "oom_adj"))
+                            .append(" oomScoreAdj=")
+                            .append(readProcNumber(info.pid, "oom_score_adj"))
+                            .append(']');
+                }
+            }
+        } catch (Throwable t) {
+            out.append(" error=").append(t.getClass().getName());
+        }
+        return out.toString();
+    }
+
+    private static String readProcNumber(int pid, String name) {
+        FileInputStream in = null;
+        try {
+            in = new FileInputStream("/proc/" + pid + '/' + name);
+            byte[] data = new byte[32];
+            int count = in.read(data);
+            if (count <= 0) {
+                return "?";
+            }
+            return new String(data, 0, count, "US-ASCII").trim();
+        } catch (Throwable t) {
+            return "?";
+        } finally {
+            if (in != null) {
+                try {
+                    in.close();
+                } catch (Exception ignored) {
+                }
+            }
+        }
     }
 
     private static String mb(long bytes) {

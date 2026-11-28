@@ -12,18 +12,29 @@ public class KeepAliveService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        log("SERVICE create");
         startForeground(NOTIFICATION_ID, buildNotification());
+        log("SERVICE foreground");
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        log("SERVICE start flags=" + flags + " startId=" + startId);
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
+        log("SERVICE destroy");
         stopForeground(true);
         super.onDestroy();
+    }
+
+    private void log(String text) {
+        InputLogger logger = InputLogger.get();
+        if (logger != null) {
+            logger.logEvent(text);
+        }
     }
 
     @Override
