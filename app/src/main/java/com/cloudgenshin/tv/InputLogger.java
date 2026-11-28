@@ -31,9 +31,9 @@ public final class InputLogger {
     }
 
     private static final long MAX_BYTES = 2L * 1024L * 1024L;
+    private static final int MAX_ARCHIVES = 3;
     private static final String DIR_NAME = "input_log";
     private static final String LIVE_NAME = "live.log";
-    private static final String OLD_NAME = "live.log.1";
     private static final long HOVER_MOVE_INTERVAL_MS = 250L;
     private static final long DRAG_MOVE_INTERVAL_MS = 80L;
     private static final String START_LINE_PREFIX = "=== INPUT LOGGER START";
@@ -52,7 +52,6 @@ public final class InputLogger {
 
     private final File mDir;
     private final File mLive;
-    private final File mOld;
     private final LinkedBlockingQueue<String> mQueue = new LinkedBlockingQueue<>();
     private final Map<Integer, String> mDeviceCache = new HashMap<>();
     private final Map<String, MotionSample> mMotionSamples = new HashMap<>();
@@ -69,7 +68,6 @@ public final class InputLogger {
         File base = context.getFilesDir();
         mDir = new File(base, DIR_NAME);
         mLive = new File(mDir, LIVE_NAME);
-        mOld = new File(mDir, OLD_NAME);
         mStartUptime = SystemClock.elapsedRealtime();
     }
 
@@ -142,16 +140,29 @@ public final class InputLogger {
     private void rotate() {
         try {
             closeWriter();
-            if (mOld.exists()) {
-                mOld.delete();
+            for (int index = MAX_ARCHIVES - 1; index > 1; index--) {
+                File older = archiveFile(index);
+                if (older.exists()) {
+                    older.delete();
+                }
+            }
+            for (int index = MAX_ARCHIVES - 1; index > 1; index--) {
+                File previous = archiveFile(index - 1);
+                if (previous.exists()) {
+                    previous.renameTo(archiveFile(index));
+                }
             }
             if (mLive.exists()) {
-                mLive.renameTo(mOld);
+                mLive.renameTo(archiveFile(1));
             }
             mWriter = new BufferedWriter(new OutputStreamWriter(
                     new FileOutputStream(mLive, true), "UTF-8"));
         } catch (Exception ignored) {
         }
+    }
+
+    private File archiveFile(int index) {
+        return new File(mDir, LIVE_NAME + "." + index);
     }
 
     private void closeWriter() {
@@ -518,16 +529,38 @@ public final class InputLogger {
 
     public String readAll(int maxChars) {
         StringBuilder builder = new StringBuilder();
-        builder.append(readFile(mOld, maxChars / 2));
-        builder.append(readFile(mLive, maxChars));
+        for (File file : archiveFiles()) {
+            builder.append(readFile(file, maxChars));
+        }
         return builder.toString();
     }
 
     public String readAll() {
         StringBuilder builder = new StringBuilder();
-        builder.append(readFile(mOld, 0));
-        builder.append(readFile(mLive, 0));
+        for (File file : archiveFiles()) {
+            builder.append(readFile(file, 0));
+        }
         return builder.toString();
+    }
+
+    public String archiveSummary() {
+        StringBuilder builder = new StringBuilder();
+        for (File file : archiveFiles()) {
+            if (builder.length() > 0) {
+                builder.append("; ");
+            }
+            builder.append(file.getName()).append('=').append(file.length());
+        }
+        return builder.length() > 0 ? builder.toString() : "(empty)";
+    }
+
+    private File[] archiveFiles() {
+        File[] files = new File[MAX_ARCHIVES];
+        files[0] = mLive;
+        for (int index = 1; index < MAX_ARCHIVES; index++) {
+            files[index] = archiveFile(index);
+        }
+        return files;
     }
 
     public String readFile(File file, int maxChars) {
@@ -570,8 +603,10 @@ public final class InputLogger {
         mMotionSeen = 0L;
         mMotionLogged = 0L;
         try {
-            if (mOld.exists()) {
-                mOld.delete();
+            for (File file : archiveFiles()) {
+                if (file.exists()) {
+                    file.delete();
+                }
             }
             new FileOutputStream(mLive, false).close();
         } catch (Exception ignored) {

@@ -153,19 +153,9 @@ public final class LogServer {
             if (path.equals("/")) {
                 body = buildHtml(safeReport(), safeEvents());
                 contentType = "text/html; charset=utf-8";
-            } else if (path.equals("/events.txt")) {
-                body = safeEvents();
-                downloadName = stampName("cloudgenshin-events", ".log");
-            } else if (path.equals("/report.txt")) {
-                body = safeReport();
-                downloadName = stampName("cloudgenshin-report", ".txt");
-            } else if (path.equals("/diagnostics.txt")) {
-                body = safeReport() + "\n\n=== EVENT LOG ===\n" + safeEvents();
-                downloadName = stampName("cloudgenshin-diagnostics", ".txt");
-            } else if (path.startsWith("/events")) {
-                body = safeEvents();
             } else {
-                body = safeReport();
+                body = safeReport() + "\n\n=== FULL EVENT ARCHIVE ===\n" + safeEvents();
+                downloadName = stampName("cloudgenshin-diagnostics", ".txt");
             }
         } catch (Throwable t) {
             status = 500;
@@ -218,22 +208,20 @@ public final class LogServer {
         String note = "";
         if (events.length() > 20000) {
             preview = events.substring(events.length() - 20000);
-            note = "\n\n[preview: last 20000 chars, download the full .log via the button above]\n";
+            note = "\n\n[page preview only: last 20000 chars; the button downloads the complete report and full event archive]\n";
         }
         StringBuilder html = new StringBuilder();
         html.append("<!doctype html><html><head><meta charset=\"utf-8\">")
                 .append("<title>cloud genshin diag</title><style>")
                 .append("body{background:#101826;color:#eaf0fb;font-family:monospace;margin:0;padding:20px}")
-                .append(".btn{display:inline-block;background:#3d63b0;color:#fff;padding:10px 16px;margin:0 10px 16px 0;border-radius:8px;text-decoration:none}")
+                .append(".btn{display:inline-block;background:#3d63b0;color:#fff;padding:10px 16px;margin:0 0 16px 0;border-radius:8px;text-decoration:none}")
                 .append("pre{background:#1b2740;padding:12px;border-radius:8px;white-space:pre-wrap;word-break:break-all}")
                 .append("h2{color:#8fb0e6}")
                 .append("</style></head><body>")
                 .append("<h1>Diagnostics</h1>")
-                .append("<a class=\"btn\" href=\"/diagnostics.txt\">Download all diagnostics (.txt)</a>")
-                .append("<a class=\"btn\" href=\"/events.txt\">Download event log (.log)</a>")
-                .append("<a class=\"btn\" href=\"/report.txt\">Download report (.txt)</a>")
+                .append("<a class=\"btn\" href=\"/diagnostics.txt\">Download full diagnostics (.txt)</a>")
                 .append("<h2>Report</h2><pre>").append(escapeHtml(report)).append("</pre>")
-                .append("<h2>Event preview").append(note.isEmpty() ? "" : " (truncated)")
+                .append("<h2>Event archive preview").append(note.isEmpty() ? "" : " (truncated)")
                 .append("</h2><pre>").append(note).append(escapeHtml(preview)).append("</pre>")
                 .append("</body></html>");
         return html.toString();

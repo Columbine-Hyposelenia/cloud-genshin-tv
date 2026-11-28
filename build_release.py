@@ -26,7 +26,8 @@ def main():
     installer_apk = os.path.join(ROOT, "installer", "build", "outputs", "apk", "release",
                                   "installer-release.apk")
 
-    run([GRADLE, ":app:assembleRelease", ":installer:assembleRelease", "--no-daemon"])
+    run([GRADLE, ":app:assembleRelease", ":installer:assembleRelease", "--no-daemon"],
+        cwd=ROOT)
 
     os.makedirs(DIST, exist_ok=True)
     out_apk = os.path.join(DIST, "cloud-genshin.apk")

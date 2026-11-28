@@ -42,6 +42,7 @@ public final class DeviceInfo {
         line(out, "pc physical devices", String.valueOf(InputDevices.pcPhysicalCount()));
         if (logger != null) {
             line(out, "event count", String.valueOf(logger.eventCount()));
+            line(out, "archive files", logger.archiveSummary());
             line(out, "live file bytes", String.valueOf(logger.liveBytes()));
             line(out, "motion sampling", logger.motionStats());
             line(out, "buttons still held", logger.buttonSnapshot());
@@ -62,6 +63,17 @@ public final class DeviceInfo {
         header(out, "UI MODE");
         uiMode(context, out);
 
+        header(out, "BOOT / PROCESS");
+        wrap(out, DiagnosticState.bootSnapshot(context));
+
+        header(out, "NETWORK");
+        wrap(out, DiagnosticState.networkSnapshot(context));
+
+        header(out, "EXTENSION");
+        line(out, "loaded", String.valueOf(DisplayFix.extensionLoaded()));
+        line(out, "port connected", String.valueOf(DisplayFix.portConnected()));
+        line(out, "reveal mode", String.valueOf(DisplayFix.revealMode()));
+
         header(out, "MEMORY");
         memory(context, out);
 
@@ -80,10 +92,9 @@ public final class DeviceInfo {
         header(out, "INPUT DEVICES");
         inputDevices(out);
 
-        header(out, "EVENT LOG TAIL");
+        header(out, "EVENT ARCHIVE");
         if (logger != null) {
-            String tail = logger.readAll(30000);
-            wrap(out, tail.length() > 0 ? tail : "(empty)");
+            wrap(out, logger.archiveSummary());
         } else {
             wrap(out, "(logger unavailable)");
         }

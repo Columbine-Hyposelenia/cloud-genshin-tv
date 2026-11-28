@@ -136,7 +136,9 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         mLogger = InputLogger.attach(this);
-        mLogger.logEvent("APP onCreate");
+        mLogger.logEvent("APP onCreate savedInstanceState=" + (savedInstanceState != null ? 1 : 0));
+        mLogger.logEvent("BOOT " + DiagnosticState.bootRecord(this));
+        mLogger.logEvent("NETWORK onCreate " + DiagnosticState.networkSnapshot(this));
         mLogServer = LogServer.get(mLogSource);
 
         WifiManager wifiManager = (WifiManager) getSystemService(WIFI_SERVICE);
@@ -362,13 +364,14 @@ public class MainActivity extends Activity {
         mSession.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override
             public void onPageStart(GeckoSession session, String url) {
-                logEvent("PAGE start");
+                logEvent("PAGE start url=" + safeUri(url) + ' ' + DiagnosticState.networkSnapshot(MainActivity.this));
                 showStatus("正在加载云·原神…");
             }
 
             @Override
             public void onPageStop(GeckoSession session, boolean success) {
-                logEvent("PAGE stop success=" + (success ? 1 : 0) + ' ' + focusSnapshot());
+                logEvent("PAGE stop success=" + (success ? 1 : 0) + ' ' + focusSnapshot()
+                        + ' ' + DiagnosticState.networkSnapshot(MainActivity.this));
                 if (success) {
                     hideStatus();
                 }
@@ -383,6 +386,16 @@ public class MainActivity extends Activity {
             @Override
             public GeckoResult<String> onLoadError(GeckoSession session, String uri,
                     WebRequestError error) {
+                int code = error != null ? error.code : -1;
+                int category = error != null ? error.category : -1;
+                String message = error != null ? error.getMessage() : "?";
+                logEvent("PAGE error uri=" + safeUri(uri)
+                        + " code=" + code
+                        + " label=" + DiagnosticState.errorLabel(code)
+                        + " category=" + category
+                        + " categoryName=" + errorCategoryName(category)
+                        + " message=" + safeText(message)
+                        + ' ' + DiagnosticState.networkSnapshot(MainActivity.this));
                 showError(uri, error);
                 return null;
             }
@@ -681,6 +694,38 @@ public class MainActivity extends Activity {
                 + " geckoFocus=" + (mGeckoView != null && mGeckoView.hasFocus() ? 1 : 0)
                 + " rootFocus=" + (mRoot != null && mRoot.hasFocus() ? 1 : 0)
                 + " sessionOpen=" + (mSession != null && mSession.isOpen() ? 1 : 0);
+    }
+
+    private static String safeUri(String uri) {
+        return safeText(uri);
+    }
+
+    private static String safeText(String text) {
+        if (text == null) {
+            return "?";
+        }
+        return text.replace('\n', ' ').replace('\r', ' ').trim();
+    }
+
+    private static String errorCategoryName(int category) {
+        switch (category) {
+            case 1:
+                return "UNKNOWN";
+            case 2:
+                return "SECURITY";
+            case 3:
+                return "NETWORK";
+            case 4:
+                return "CONTENT";
+            case 5:
+                return "URI";
+            case 6:
+                return "PROXY";
+            case 7:
+                return "SAFEBROWSING";
+            default:
+                return "A" + category;
+        }
     }
 
     private String buildReport() {
