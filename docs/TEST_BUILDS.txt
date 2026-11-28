@@ -6,12 +6,13 @@
 - 测试产物不在对话附件或本地交付物中发放。
 - 设备正式安装只通过设备已下载的安装器拉取仓库 master 主包通道。
 - 本表记录历史固定提交快照，用于回溯版本、哈希、改动范围和验收状态；安装器不会自动回拉历史提交主包。
-- 登记清单不修改应用 versionCode / versionName。
+- 本表只登记构建快照、哈希和改动范围；应用版本号以 `app/build.gradle` 为准。
 
 当前应用包基线对照（不属于本表测试记录）：
-- 应用源码基线提交：14a21bdccf2fead9b2eba59a4e77570a45b211f9
-- versionName：1.0.11-route2
-- versionCode：17
+- 应用源码基线提交：fa9bac1a7a3ae658ed36baa536fb5299d3aa4828
+- versionName：1.0.12-inputprobe1
+- versionCode：18
+- 上一 route2 基线提交：14a21bdccf2fead9b2eba59a4e77570a45b211f9（1.0.11-route2 / 17）
 - 注意：首条 route1 是上一个历史快照，不要与当前应用包混淆。
 
 ================================================================================
@@ -62,3 +63,44 @@ ABI：armeabi-v7a
 2. 物理鼠标右键仍表现为按钮位 0x8 并伴随 KEYCODE_BACK，未映射为标准网页右键 0x2。
 3. 滚轮按下非标准位 0x20 未映射为标准中键。
 4. 未完成页面级 PointerLock、Pointer button、pointermove/pointerdown/pointerup 复核；壳层日志只能证明事件到达 GeckoView。
+
+================================================================================
+002 / inputprobe1（输入诊断与 PC 直通修正）
+================================================================================
+
+登记日期：2026-11-28
+提交：fa9bac1a7a3ae658ed36baa536fb5299d3aa4828
+提交信息：Probe PC input routing and retain peripheral diagnostics
+versionName：1.0.12-inputprobe1
+versionCode：18
+包名：com.cloudgenshin.tv
+ABI：armeabi-v7a
+
+主包快照：
+- 大小：84,729,829 bytes
+- SHA-256：7293ce79108d5450ff972b83653e521ddacce0f20843796501842d18867f5ddf
+- 固定地址：https://raw.githubusercontent.com/Columbine-Hyposelenia/cloud-genshin-tv/fa9bac1a7a3ae658ed36baa536fb5299d3aa4828/dist/cloud-genshin.apk
+
+安装器快照：
+- 大小：136,734 bytes
+- SHA-256：468c9b2771cea1749baa80f0df1b3c55fd2f054562fe118ec5c6c65facad5d23
+- 固定地址：https://raw.githubusercontent.com/Columbine-Hyposelenia/cloud-genshin-tv/fa9bac1a7a3ae658ed36baa536fb5299d3aa4828/dist/cloud-genshin-installer.apk
+- 注意：该提交内安装器源码仍把主包地址指向 master；运行安装器会拉取当前 master 主包，不会自动回拉本历史快照。
+
+签名：
+- 证书 DN：CN=CloudGenshin, OU=Dev, O=CloudGenshin, L=Shenzhen, ST=Guangdong, C=CN
+- 证书 SHA-256：36a371249ecb7f24f10b76ad87862e4e4c8779b49fcf7958580c596e90e03c30
+
+状态：输入诊断测试版本；待真机回传报告与事件日志后，再决定按钮归一化和左键鼠标/触控链路修复。
+
+本版改动范围：
+1. PC 物理设备在 BACK、MENU、SETTINGS、INFO 等壳层系统键消费前直通；未把 0x8、0x20 合成或改写成标准右键、中键。
+2. 合成设备 ID 0 不再标记为 pcDev；设备对象缺失时不按物理 PC 鼠标处理。
+3. 网页侧只读探针采集 pointer/mouse/touch/contextmenu 计数、首组事件字段、pointerLockElement、焦点元素和 URL；仅在有事件或锁定/焦点/URL 变化时上报。
+4. 报告新增 UiModeManager.getCurrentModeType() 结果；裁剪固定 Android 设备字段和 GPU extensions 长列表，保留可更换外设的名称、描述符、VID/PID、分类和滚轮能力。
+5. 输入设备 attach、remove、changed 写入事件日志；日志页新增“全部诊断日志”合并下载入口。
+
+本版未处理事项：
+1. 0x20 与 KEYCODE_MENU 的中键候选、0x8 与 KEYCODE_BACK 的右键/侧键候选，仍待真机按压复核；未映射为 0x4、0x2。
+2. 左键攻击同时带动视角是否走鼠标事件还是触控拖拽，待网页探针事件类型、pointerType 与 UiModeManager 结果联合判定。
+3. F1/F2/F3 等 ROM 全局快捷键仍为应用层不可拦截死路。
