@@ -9,10 +9,10 @@
 - 本表只登记构建快照、哈希和改动范围；应用版本号以 `app/build.gradle` 为准。
 
 当前应用包基线对照（不属于本表测试记录）：
-- 应用源码基线提交：fa9bac1a7a3ae658ed36baa536fb5299d3aa4828
-- versionName：1.0.12-inputprobe1
-- versionCode：18
-- 上一 route2 基线提交：14a21bdccf2fead9b2eba59a4e77570a45b211f9（1.0.11-route2 / 17）
+- 应用源码基线提交：6e6303674387a0d2d949d9d0fea58ee834315e2a
+- versionName：1.0.13-diagfull1
+- versionCode：19
+- 上一 inputprobe1 基线提交：fa9bac1a7a3ae658ed36baa536fb5299d3aa4828（1.0.12-inputprobe1 / 18）
 - 注意：首条 route1 是上一个历史快照，不要与当前应用包混淆。
 
 ================================================================================
@@ -104,3 +104,47 @@ ABI：armeabi-v7a
 1. 0x20 与 KEYCODE_MENU 的中键候选、0x8 与 KEYCODE_BACK 的右键/侧键候选，仍待真机按压复核；未映射为 0x4、0x2。
 2. 左键攻击同时带动视角是否走鼠标事件还是触控拖拽，待网页探针事件类型、pointerType 与 UiModeManager 结果联合判定。
 3. F1/F2/F3 等 ROM 全局快捷键仍为应用层不可拦截死路。
+
+================================================================================
+003 / diagfull1（全量诊断下载与重启/网络证据补齐）
+================================================================================
+
+登记日期：2026-11-28
+提交：6e6303674387a0d2d949d9d0fea58ee834315e2a
+提交信息：Collect full diagnostics and preserve reboot/network evidence
+versionName：1.0.13-diagfull1
+versionCode：19
+包名：com.cloudgenshin.tv
+ABI：armeabi-v7a
+
+主包快照：
+- 大小：84,732,438 bytes
+- SHA-256：53cf944460fd40225215cb6740024fe92f742b01b29a4db650488bcbedcbed3d
+- 固定地址：https://raw.githubusercontent.com/Columbine-Hyposelenia/cloud-genshin-tv/6e6303674387a0d2d949d9d0fea58ee834315e2a/dist/cloud-genshin.apk
+
+安装器快照：
+- 大小：136,738 bytes
+- SHA-256：1c6f818546a60dccd7687549b88ab3b85541ac8b420c7b533217601b79e2e24d
+- 固定地址：https://raw.githubusercontent.com/Columbine-Hyposelenia/cloud-genshin-tv/6e6303674387a0d2d949d9d0fea58ee834315e2a/dist/cloud-genshin-installer.apk
+- 注意：该提交内安装器源码仍把主包地址指向 master；运行安装器会拉取当前 master 主包，不会自动回拉本历史快照。
+
+签名：
+- 证书 DN：CN=CloudGenshin, OU=Dev, O=CloudGenshin, L=Shenzhen, ST=Guangdong, C=CN
+- 证书 SHA-256：36a371249ecb7f24f10b76ad87862e4e4c8779b49fcf7958580c596e90e03c30
+
+状态：诊断增强版本；仍未定性整机重启根因，未实施键鼠按钮归一化、渲染修正或重连策略修改。
+
+本版改动范围：
+1. 日志网页只保留一个“Download full diagnostics”合并下载入口；页面预览仍只展示末尾片段，下载文件包含报告快照和完整事件归档。
+2. 事件归档保留 live.log 与两个轮转归档；报告列出各归档文件名和字节数，合并下载读取全部归档，不在响应里做字符截断。
+3. 新增启动/进程标记：记录 bootId、/proc/uptime、elapsedRealtime、uptimeMillis、当前时间、进程 PID、进程启动 tick，并标记 bootIdChanged、uptimeReset、processChanged。
+4. 新增网络快照：onCreate、页面开始、页面停止、加载错误时记录活动网络类型、子类型、状态、详细状态、failover、附加信息，以及 Wi-Fi 开关、状态、SSID、RSSI、链路速率和 IP。
+5. `onLoadError` 落盘 URI、错误码、错误标签、错误类别、类别名、异常信息和当时网络快照；错误码 37 对应 GeckoView `ERROR_UNKNOWN_HOST`。
+6. 报告补充扩展加载状态、原生端口连接状态和 reveal 模式。
+7. 新增 `ACCESS_WIFI_STATE` 权限；构建脚本固定在仓库根目录执行 Gradle。
+
+本版未处理事项：
+1. 仍拿不到内核日志、last_kmsg/panic、看门狗复位原因、温度、供电电压、CPU/GPU 占用趋势和 Gecko tombstone。
+2. 尚未记录 Surface/窗口/打孔层尺寸、可见性和重绘事件，瞬间黑屏仍无法定位到具体显示层。
+3. 0x20、0x8 按钮候选和左键鼠标/触控链路维持探针状态，未做行为改写。
+4. 排队网页阶段仍属于未进入游戏画面阶段；本版不据此推断游戏视频流负载。
