@@ -27,6 +27,8 @@ public final class DisplayFix {
     private static volatile int sProbeFrames;
     private static volatile long sProbeLastEventAt;
     private static volatile String sProbeUrl = "";
+    private static volatile String sProbeMotion = "";
+    private static volatile String sProbeMedia = "";
 
     private final GeckoRuntime mRuntime;
     private final CopyOnWriteArrayList<WebExtension.Port> mPorts =
@@ -116,6 +118,8 @@ public final class DisplayFix {
         sProbeFrames = 0;
         sProbeLastEventAt = 0;
         sProbeUrl = "";
+        sProbeMotion = "";
+        sProbeMedia = "";
     }
 
     private void updateProbeState(final String payload) {
@@ -129,6 +133,10 @@ public final class DisplayFix {
             sProbeFrames = summary.optInt("frames", 0);
             sProbeLastEventAt = summary.optLong("lastEventAt", 0);
             sProbeUrl = summary.optString("url", "");
+            JSONObject motion = summary.optJSONObject("motion");
+            sProbeMotion = motion == null ? "" : motion.toString();
+            JSONArray media = summary.optJSONArray("media");
+            sProbeMedia = media == null ? "" : media.toString();
             JSONArray frames = body.optJSONArray("frames");
             if (frames != null && frames.length() > 0) {
                 sProbeFrames = frames.length();
@@ -170,6 +178,14 @@ public final class DisplayFix {
 
     public static String probeUrl() {
         return sProbeUrl;
+    }
+
+    public static String probeMotion() {
+        return sProbeMotion;
+    }
+
+    public static String probeMedia() {
+        return sProbeMedia;
     }
 
     public static int revealMode() {

@@ -28,6 +28,15 @@ public class HoleSurfaceView extends SurfaceView implements SurfaceHolder.Callba
         setVisibility(GONE);
     }
 
+    private void logSurface(String event, int format, int width, int height) {
+        InputLogger logger = InputLogger.get();
+        if (logger != null) {
+            logger.logEvent("SURFACE hole " + event + " format=0x"
+                    + Integer.toHexString(format) + " size=" + width + "x" + height
+                    + " visibility=" + getVisibility());
+        }
+    }
+
     private void clearTransparent() {
         SurfaceHolder holder = getHolder();
         Canvas canvas = null;
@@ -47,15 +56,18 @@ public class HoleSurfaceView extends SurfaceView implements SurfaceHolder.Callba
 
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
+        logSurface("created", 0, getWidth(), getHeight());
         clearTransparent();
     }
 
     @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+        logSurface("changed", format, width, height);
         clearTransparent();
     }
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
+        logSurface("destroyed", 0, getWidth(), getHeight());
     }
 }

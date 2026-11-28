@@ -56,9 +56,13 @@ function installInputProbe() {
     events: [],
     lock: 0,
     active: "",
+    focus: "",
+    visibility: "",
     url: location.href,
     installedAt: Date.now(),
-    lastEventAt: 0
+    lastEventAt: 0,
+    motion: { n: 0, mx: 0, my: 0, nmx: 0, nmy: 0, lastMx: 0, lastMy: 0 },
+    media: []
   };
   window.__cgInputProbe = probe;
 
@@ -95,6 +99,10 @@ function installInputProbe() {
       sample.x = Math.round(ev.clientX || 0);
       sample.y = Math.round(ev.clientY || 0);
     }
+    if ("movementX" in ev) {
+      sample.mx = Math.round((ev.movementX || 0) * 10) / 10;
+      sample.my = Math.round((ev.movementY || 0) * 10) / 10;
+    }
     return sample;
   }
 
@@ -104,6 +112,21 @@ function installInputProbe() {
     }
     probe.counts[ev.type] = (probe.counts[ev.type] || 0) + 1;
     probe.lastEventAt = Date.now();
+    if (isMove && "movementX" in ev) {
+      const mx = Math.round((ev.movementX || 0) * 10) / 10;
+      const my = Math.round((ev.movementY || 0) * 10) / 10;
+      probe.motion.n += 1;
+      probe.motion.mx = Math.round((probe.motion.mx + mx) * 10) / 10;
+      probe.motion.my = Math.round((probe.motion.my + my) * 10) / 10;
+      probe.motion.lastMx = mx;
+      probe.motion.lastMy = my;
+      if (mx !== 0) {
+        probe.motion.nmx += 1;
+      }
+      if (my !== 0) {
+        probe.motion.nmy += 1;
+      }
+    }
     const limit = isMove ? 8 : 30;
     const sample = baseRecord(ev, isMove);
     if (sample && probe.events.length < limit) {
@@ -159,13 +182,69 @@ function installInputProbe() {
   wheels.forEach((name) => document.addEventListener(name, recordWheel,
     { capture: true, passive: true }));
 
+  function recordLock(ev) {
+    if (!ev) {
+      return;
+    }
+    probe.counts[ev.type] = (probe.counts[ev.type] || 0) + 1;
+    probe.lastEventAt = Date.now();
+    if (probe.events.length < 30) {
+      const locked = document.pointerLockElement;
+      probe.events.push({
+        type: ev.type,
+        trusted: !!ev.isTrusted,
+        target: targetLabel(ev.target),
+        locked: locked ? targetLabel(locked) : ""
+      });
+    }
+  }
+
+  function mediaSnapshot() {
+    const out = [];
+    try {
+      const nodes = document.querySelectorAll("video,canvas");
+      for (let i = 0; i < nodes.length && out.length < 6; i += 1) {
+        const node = nodes[i];
+        if (node.tagName === "VIDEO") {
+          out.push({
+            tag: "VIDEO",
+            readyState: node.readyState,
+            paused: node.paused ? 1 : 0,
+            currentTime: Math.round(node.currentTime * 1000) / 1000,
+            duration: isFinite(node.duration) ? Math.round(node.duration * 1000) / 1000 : -1,
+            width: node.videoWidth,
+            height: node.videoHeight,
+            error: node.error ? node.error.code : 0
+          });
+        } else {
+          out.push({
+            tag: "CANVAS",
+            width: node.width,
+            height: node.height
+          });
+        }
+      }
+    } catch (e) {
+    }
+    return out;
+  }
+
   function refreshLock() {
     probe.lock = document.pointerLockElement ? 1 : 0;
     probe.active = (document.activeElement && document.activeElement.tagName) || "";
+    probe.focus = document.hasFocus ? (document.hasFocus() ? 1 : 0) : -1;
+    probe.visibility = document.visibilityState || "";
     probe.url = location.href;
+    probe.media = mediaSnapshot();
   }
-  document.addEventListener("pointerlockchange", refreshLock, true);
+  document.addEventListener("pointerlockchange", (ev) => {
+    refreshLock();
+    recordLock(ev);
+  }, true);
+  document.addEventListener("pointerlockerror", recordLock, true);
   window.addEventListener("focus", refreshLock, true);
+  window.addEventListener("blur", refreshLock, true);
+  document.addEventListener("visibilitychange", refreshLock, true);
   refreshLock();
 }
 
@@ -262,9 +341,13 @@ async function pollInputProbe() {
     + "var p=window.__cgInputProbe;"
     + "if(!p){return JSON.stringify({present:0,url:location.href});}"
     + "p.active=(document.activeElement&&document.activeElement.tagName)||'';"
+    + "p.focus=document.hasFocus?(document.hasFocus()?1:0):-1;"
+    + "p.visibility=document.visibilityState||'';"
     + "p.url=location.href;"
+    + "p.media=p.media||[];"
     + "var out={present:1,installedAt:p.installedAt,lastEventAt:p.lastEventAt,"
-    + "counts:p.counts,events:p.events,lock:p.lock,active:p.active,url:p.url};"
+    + "counts:p.counts,events:p.events,lock:p.lock,active:p.active,focus:p.focus,"
+    + "visibility:p.visibility,url:p.url,motion:p.motion,media:p.media};"
     + "p.events=[];return JSON.stringify(out);})()";
   try {
     const result = await browser.tabs.executeScript(tabId, {
@@ -278,9 +361,13 @@ async function pollInputProbe() {
     const frames = [];
     let present = 0;
     let active = "";
+    let focus = -1;
+    let visibility = "";
     let url = "";
     let lock = 0;
     let lastEventAt = 0;
+    let media = [];
+    const motion = { n: 0, mx: 0, my: 0, nmx: 0, nmy: 0, lastMx: 0, lastMy: 0 };
     const counts = {};
     let hasEvents = false;
     for (const value of result) {
@@ -297,9 +384,23 @@ async function pollInputProbe() {
       if (probe.present === 1) {
         present = 1;
         active = probe.active || active;
+        focus = probe.focus != null ? probe.focus : focus;
+        visibility = probe.visibility || visibility;
         url = probe.url || url;
         lock = probe.lock ? 1 : lock;
         lastEventAt = Math.max(lastEventAt, probe.lastEventAt || 0);
+        if (probe.media && probe.media.length > 0) {
+          media = probe.media;
+        }
+        if (probe.motion) {
+          motion.n += probe.motion.n || 0;
+          motion.mx = Math.round((motion.mx + (probe.motion.mx || 0)) * 10) / 10;
+          motion.my = Math.round((motion.my + (probe.motion.my || 0)) * 10) / 10;
+          motion.nmx += probe.motion.nmx || 0;
+          motion.nmy += probe.motion.nmy || 0;
+          motion.lastMx = probe.motion.lastMx || 0;
+          motion.lastMy = probe.motion.lastMy || 0;
+        }
         if (probe.counts) {
           for (const name in probe.counts) {
             counts[name] = (counts[name] || 0) + probe.counts[name];
@@ -316,8 +417,12 @@ async function pollInputProbe() {
       counts: counts,
       lock: lock,
       active: active,
+      focus: focus,
+      visibility: visibility,
       url: url,
-      lastEventAt: lastEventAt
+      lastEventAt: lastEventAt,
+      motion: motion,
+      media: media
     });
     if (hasEvents || summary !== lastProbeSummary) {
       lastProbeSummary = summary;

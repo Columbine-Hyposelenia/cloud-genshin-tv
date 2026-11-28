@@ -76,6 +76,8 @@ public final class DeviceInfo {
         line(out, "probe frames", String.valueOf(DisplayFix.probeFrames()));
         line(out, "probe lastEventAt", String.valueOf(DisplayFix.probeLastEventAt()));
         line(out, "probe url", DisplayFix.probeUrl());
+        line(out, "probe motion", DisplayFix.probeMotion());
+        line(out, "probe media", DisplayFix.probeMedia());
         line(out, "reveal mode", String.valueOf(DisplayFix.revealMode()));
 
         header(out, "MEMORY");
