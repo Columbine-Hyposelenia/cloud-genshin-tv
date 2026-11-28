@@ -48,6 +48,15 @@ public class KeyboardRouter {
             registerKeyboard(deviceId);
         }
 
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (mGameMode) {
+                handleSprint(event);
+            } else {
+                handleBack(event);
+            }
+            return true;
+        }
+
         if (pcDevice) {
             return false;
         }
@@ -77,15 +86,6 @@ public class KeyboardRouter {
 
         if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
             handleAttack(event);
-            return true;
-        }
-
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
-            if (mGameMode) {
-                handleSprint(event);
-            } else {
-                handleBack(event);
-            }
             return true;
         }
 
@@ -132,12 +132,20 @@ public class KeyboardRouter {
         }
         try {
             InputDevice device = InputDevice.getDevice(deviceId);
-            if (device == null) {
+            if (device == null || device.isVirtual()) {
                 return false;
             }
             int sources = device.getSources();
-            return (sources & InputDevice.SOURCE_KEYBOARD) != 0
-                    || (sources & InputDevice.SOURCE_MOUSE) != 0;
+            if ((sources & InputDevice.SOURCE_MOUSE) != InputDevice.SOURCE_MOUSE) {
+                return false;
+            }
+            if ((sources & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD
+                    || (sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                    || (sources & InputDevice.SOURCE_STYLUS) == InputDevice.SOURCE_STYLUS
+                    || (sources & InputDevice.SOURCE_TOUCHSCREEN) == InputDevice.SOURCE_TOUCHSCREEN) {
+                return false;
+            }
+            return device.getVendorId() != 0 && device.getProductId() != 0;
         } catch (Exception ignored) {
             return false;
         }
