@@ -29,7 +29,7 @@ public class VirtualMouse {
     private static final int CURSOR_SIZE = 32;
     private static final int IDLE_HIDE_DELAY = 3000;
     private static final float LOOK_SPEED = 26f;
-    private static final int MOUSE_DEVICE_ID = 0;
+    public static final int MOUSE_DEVICE_ID = 0;
 
     private final ViewGroup mRoot;
     private final View mTarget;
@@ -367,8 +367,7 @@ public class VirtualMouse {
     }
 
     public void leftUp() {
-        MotionEvent event = buildMouseEvent(MotionEvent.ACTION_UP,
-                MotionEvent.BUTTON_PRIMARY, 0f);
+        MotionEvent event = buildMouseEvent(MotionEvent.ACTION_UP, 0, 0f);
         mTarget.dispatchTouchEvent(event);
         event.recycle();
     }
@@ -381,8 +380,7 @@ public class VirtualMouse {
     }
 
     public void rightUp() {
-        MotionEvent event = buildMouseEvent(MotionEvent.ACTION_UP,
-                MotionEvent.BUTTON_SECONDARY, 0f);
+        MotionEvent event = buildMouseEvent(MotionEvent.ACTION_UP, 0, 0f);
         mTarget.dispatchTouchEvent(event);
         event.recycle();
     }

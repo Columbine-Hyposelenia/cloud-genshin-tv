@@ -39,6 +39,7 @@ public final class DeviceInfo {
         header(out, "SELF TEST");
         line(out, "session open", String.valueOf(sessionOpen));
         line(out, "keyboard devices", String.valueOf(keyboardCount));
+        line(out, "pc physical devices", String.valueOf(InputDevices.pcPhysicalCount()));
         if (logger != null) {
             line(out, "event count", String.valueOf(logger.eventCount()));
             line(out, "live file bytes", String.valueOf(logger.liveBytes()));
@@ -128,6 +129,7 @@ public final class DeviceInfo {
                     .append(" controller=").append(device.getControllerNumber())
                     .append(" keyboardType=").append(device.getKeyboardType())
                     .append(" virtual=").append(device.isVirtual())
+                    .append(" class=").append(InputDevices.classify(id, device.getSources()))
                     .append(" vscrollRange=")
                     .append(device.getMotionRange(MotionEvent.AXIS_VSCROLL,
                             InputDevice.SOURCE_MOUSE) != null);

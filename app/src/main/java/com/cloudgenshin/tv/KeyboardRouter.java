@@ -1,7 +1,6 @@
 package com.cloudgenshin.tv;
 
 import android.os.SystemClock;
-import android.view.InputDevice;
 import android.view.KeyEvent;
 
 import java.util.HashSet;
@@ -23,7 +22,7 @@ public class KeyboardRouter {
     public boolean route(KeyEvent event) {
         int keyCode = event.getKeyCode();
         int deviceId = event.getDeviceId();
-        boolean pcDevice = mPcMode && isPcDevice(deviceId);
+        boolean pcDevice = mPcMode && InputDevices.isPcPhysical(deviceId, event.getSource());
 
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             mLastKeyCode = keyCode;
@@ -124,31 +123,6 @@ public class KeyboardRouter {
 
     public boolean isPcMode() {
         return mPcMode;
-    }
-
-    private boolean isPcDevice(int deviceId) {
-        if (deviceId < 0) {
-            return false;
-        }
-        try {
-            InputDevice device = InputDevice.getDevice(deviceId);
-            if (device == null || device.isVirtual()) {
-                return false;
-            }
-            int sources = device.getSources();
-            if ((sources & InputDevice.SOURCE_MOUSE) != InputDevice.SOURCE_MOUSE) {
-                return false;
-            }
-            if ((sources & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD
-                    || (sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
-                    || (sources & InputDevice.SOURCE_STYLUS) == InputDevice.SOURCE_STYLUS
-                    || (sources & InputDevice.SOURCE_TOUCHSCREEN) == InputDevice.SOURCE_TOUCHSCREEN) {
-                return false;
-            }
-            return device.getVendorId() != 0 && device.getProductId() != 0;
-        } catch (Exception ignored) {
-            return false;
-        }
     }
 
     private void handleDpadDirection(KeyEvent event, int keyCode) {

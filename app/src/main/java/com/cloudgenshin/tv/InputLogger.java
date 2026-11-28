@@ -182,6 +182,8 @@ public final class InputLogger {
         sb.append(" dev=").append(event.getDeviceId());
         appendDevice(sb, event.getDeviceId());
         sb.append(" eventSrc=0x").append(Integer.toHexString(event.getSource()));
+        sb.append(" kind=").append(InputDevices.classify(event.getDeviceId(), event.getSource()));
+        sb.append(" pcDev=").append(InputDevices.isPcPhysical(event.getDeviceId(), event.getSource()) ? 1 : 0);
         sb.append(" repeat=").append(event.getRepeatCount());
         sb.append(" scan=").append(event.getScanCode());
         sb.append(" meta=0x").append(Integer.toHexString(event.getMetaState()));
@@ -208,6 +210,11 @@ public final class InputLogger {
         int previousAction = sample.seenAction;
         sample.seenButtons = buttons;
         sample.seenAction = action;
+        if (action == MotionEvent.ACTION_UP
+                || action == MotionEvent.ACTION_CANCEL
+                || action == MotionEvent.ACTION_OUTSIDE) {
+            sample.seenButtons = 0;
+        }
         mMotionSeen++;
 
         boolean movement = action == MotionEvent.ACTION_MOVE
@@ -263,6 +270,8 @@ public final class InputLogger {
         sb.append(" dev=").append(event.getDeviceId());
         appendDevice(sb, event.getDeviceId());
         sb.append(" eventSrc=0x").append(Integer.toHexString(event.getSource()));
+        sb.append(" kind=").append(InputDevices.classify(event.getDeviceId(), event.getSource()));
+        sb.append(" pcDev=").append(InputDevices.isPcPhysical(event.getDeviceId(), event.getSource()) ? 1 : 0);
         sb.append(" meta=0x").append(Integer.toHexString(event.getMetaState()));
         sb.append(" edge=0x").append(Integer.toHexString(event.getEdgeFlags()));
         sb.append(" et=").append(event.getEventTime());
@@ -309,7 +318,8 @@ public final class InputLogger {
                         .append(" product=").append(device.getProductId())
                         .append(" controller=").append(device.getControllerNumber())
                         .append(" keyboardType=").append(device.getKeyboardType())
-                        .append(" virtual=").append(device.isVirtual() ? 1 : 0);
+                        .append(" virtual=").append(device.isVirtual() ? 1 : 0)
+                        .append(" class=").append(InputDevices.classify(deviceId, device.getSources()));
                 InputDevice.MotionRange vertical = device.getMotionRange(
                         MotionEvent.AXIS_VSCROLL, InputDevice.SOURCE_MOUSE);
                 devLine.append(" vscrollRange=").append(vertical != null ? 1 : 0);
@@ -417,6 +427,7 @@ public final class InputLogger {
         appendButton(sb, buttonState, MotionEvent.BUTTON_TERTIARY, "TERTIARY");
         appendButton(sb, buttonState, MotionEvent.BUTTON_BACK, "BACK");
         appendButton(sb, buttonState, MotionEvent.BUTTON_FORWARD, "FORWARD");
+        appendButton(sb, buttonState, 0x20, "STYLUS_PRIMARY");
         if (sb.length() == 0) {
             sb.append("0x").append(Integer.toHexString(buttonState));
         }
@@ -468,7 +479,10 @@ public final class InputLogger {
         StringBuilder out = new StringBuilder();
         for (Map.Entry<String, MotionSample> entry : mMotionSamples.entrySet()) {
             MotionSample sample = entry.getValue();
-            if (sample.seenButtons != 0) {
+            boolean released = sample.seenAction == MotionEvent.ACTION_UP
+                    || sample.seenAction == MotionEvent.ACTION_CANCEL
+                    || sample.seenAction == MotionEvent.ACTION_OUTSIDE;
+            if (sample.seenButtons != 0 && !released) {
                 if (out.length() > 0) {
                     out.append("; ");
                 }
