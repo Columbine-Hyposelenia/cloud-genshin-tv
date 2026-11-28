@@ -3,6 +3,7 @@
 const NATIVE_APP = "displayfix";
 let nativePort = null;
 let currentRevealMode = 0;
+let lastProbeSummary = "";
 
 function connectNative() {
   try {
@@ -35,6 +36,70 @@ async function activeTabId() {
   } catch (e) {
   }
   return null;
+}
+
+function postNative(message) {
+  try {
+    if (nativePort) {
+      nativePort.postMessage(message);
+    }
+  } catch (e) {
+  }
+}
+
+function installInputProbe() {
+  if (window.__cgInputProbe) {
+    return;
+  }
+  const probe = { counts: {}, events: [], lock: 0, active: "", url: location.href };
+  window.__cgInputProbe = probe;
+
+  function targetLabel(target) {
+    if (!target || !target.tagName) {
+      return target && target.nodeName ? String(target.nodeName) : "?";
+    }
+    const cls = target.className && typeof target.className === "string"
+      ? target.className.split(/\s+/)[0] : "";
+    return (target.tagName || "?").toLowerCase()
+      + (cls ? "." + cls : "")
+      + (target.id ? "#" + target.id : "");
+  }
+
+  function record(ev, isMove) {
+    if (!ev || !ev.isTrusted) {
+      return;
+    }
+    probe.counts[ev.type] = (probe.counts[ev.type] || 0) + 1;
+    const limit = isMove ? 8 : 30;
+    if (probe.events.length < limit) {
+      probe.events.push({
+        type: ev.type,
+        pt: ev.pointerType || "",
+        button: ev.button,
+        buttons: ev.buttons,
+        trusted: !!ev.isTrusted,
+        x: Math.round(ev.clientX || 0),
+        y: Math.round(ev.clientY || 0),
+        target: targetLabel(ev.target)
+      });
+    }
+  }
+
+  const downUp = ["pointerdown", "pointerup", "mousedown", "mouseup",
+    "touchstart", "touchend", "contextmenu"];
+  const moves = ["pointermove", "mousemove", "touchmove"];
+  downUp.forEach((name) => document.addEventListener(name, (ev) => record(ev, false),
+    { capture: true, passive: true }));
+  moves.forEach((name) => document.addEventListener(name, (ev) => record(ev, true),
+    { capture: true, passive: true }));
+
+  function refreshLock() {
+    probe.lock = document.pointerLockElement ? 1 : 0;
+    probe.active = (document.activeElement && document.activeElement.tagName) || "";
+    probe.url = location.href;
+  }
+  document.addEventListener("pointerlockchange", refreshLock, true);
+  refreshLock();
 }
 
 function pageApply(revealMode) {
@@ -105,6 +170,66 @@ async function applyFilter() {
   await runInPage(pageApply);
 }
 
+async function installProbe() {
+  const tabId = await activeTabId();
+  if (tabId == null) {
+    return;
+  }
+  const code = "(" + installInputProbe.toString() + ")()";
+  try {
+    await browser.tabs.executeScript(tabId, {
+      code: code,
+      allFrames: true,
+      matchAboutBlank: true
+    });
+  } catch (e) {
+  }
+}
+
+async function pollInputProbe() {
+  const tabId = await activeTabId();
+  if (tabId == null) {
+    return;
+  }
+  const code = "(function(){var p=window.__cgInputProbe;if(!p){return null;}"
+    + "p.active=(document.activeElement&&document.activeElement.tagName)||'';"
+    + "p.url=location.href;var out={counts:p.counts,events:p.events,lock:p.lock,active:p.active,url:p.url};"
+    + "p.events=[];return JSON.stringify(out);})()";
+  try {
+    const result = await browser.tabs.executeScript(tabId, {
+      code: code,
+      allFrames: true,
+      matchAboutBlank: true
+    });
+    if (result) {
+      for (const value of result) {
+        if (!value) {
+          continue;
+        }
+        let probe;
+        try {
+          probe = JSON.parse(value);
+        } catch (e) {
+          continue;
+        }
+        const summary = JSON.stringify({
+          counts: probe.counts,
+          lock: probe.lock,
+          active: probe.active,
+          url: probe.url
+        });
+        const hasEvents = probe.events && probe.events.length > 0;
+        if (hasEvents || summary !== lastProbeSummary) {
+          lastProbeSummary = summary;
+          postNative({ type: "inputProbe", payload: value });
+        }
+        break;
+      }
+    }
+  } catch (e) {
+  }
+}
+
 try {
   browser.tabs.onUpdated.addListener((tabId, info) => {
     if (info.status === "complete") {
@@ -116,5 +241,8 @@ try {
 
 setInterval(applyFilter, 1500);
 setTimeout(applyFilter, 800);
+setInterval(installProbe, 3000);
+setTimeout(installProbe, 1200);
+setInterval(pollInputProbe, 2000);
 
 connectNative();

@@ -47,6 +47,10 @@ public class KeyboardRouter {
             registerKeyboard(deviceId);
         }
 
+        if (pcDevice) {
+            return false;
+        }
+
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             if (mGameMode) {
                 handleSprint(event);

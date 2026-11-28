@@ -3,10 +3,10 @@ package com.cloudgenshin.tv;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.Context;
+import android.app.UiModeManager;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
-import android.os.Build;
 import android.os.Process;
 import android.util.DisplayMetrics;
 import android.view.InputDevice;
@@ -56,20 +56,6 @@ public final class DeviceInfo {
         line(out, "version", version(context));
         line(out, "data directory", context.getApplicationInfo().dataDir);
 
-        header(out, "DEVICE");
-        line(out, "manufacturer", Build.MANUFACTURER);
-        line(out, "brand", Build.BRAND);
-        line(out, "model", Build.MODEL);
-        line(out, "product", Build.PRODUCT);
-        line(out, "device", Build.DEVICE);
-        line(out, "board", Build.BOARD);
-        line(out, "hardware", Build.HARDWARE);
-        line(out, "android release", Build.VERSION.RELEASE);
-        line(out, "sdk", String.valueOf(Build.VERSION.SDK_INT));
-        line(out, "incremental", Build.VERSION.INCREMENTAL);
-        line(out, "abis", joinAbis());
-        line(out, "kernel", System.getProperty("os.version"));
-
         header(out, "DISPLAY");
         display(context, out);
 
@@ -87,7 +73,6 @@ public final class DeviceInfo {
             line(out, "vendor", gpu.vendor);
             line(out, "renderer", gpu.renderer);
             line(out, "version", gpu.version);
-            wrap(out, gpu.extensions);
         } else {
             line(out, "gpu", "unavailable");
         }
@@ -143,6 +128,11 @@ public final class DeviceInfo {
         line(out, "uiMode raw", "0x" + Integer.toHexString(configuration.uiMode));
         line(out, "type", String.valueOf(type));
         line(out, "television", String.valueOf(type == Configuration.UI_MODE_TYPE_TELEVISION));
+        Object uiManager = context.getSystemService(Context.UI_MODE_SERVICE);
+        if (uiManager instanceof UiModeManager) {
+            int managerType = ((UiModeManager) uiManager).getCurrentModeType();
+            line(out, "managerType", managerType + " (" + uiModeName(managerType) + ")");
+        }
         line(out, "night", String.valueOf(
                 (configuration.uiMode & Configuration.UI_MODE_NIGHT_MASK)
                         == Configuration.UI_MODE_NIGHT_YES));
@@ -151,6 +141,27 @@ public final class DeviceInfo {
                 manager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)));
         line(out, "feature leanback", String.valueOf(
                 manager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)));
+    }
+
+    private static String uiModeName(int type) {
+        switch (type) {
+            case Configuration.UI_MODE_TYPE_NORMAL:
+                return "NORMAL";
+            case Configuration.UI_MODE_TYPE_DESK:
+                return "DESK";
+            case Configuration.UI_MODE_TYPE_CAR:
+                return "CAR";
+            case Configuration.UI_MODE_TYPE_TELEVISION:
+                return "TELEVISION";
+            case Configuration.UI_MODE_TYPE_APPLIANCE:
+                return "APPLIANCE";
+            case Configuration.UI_MODE_TYPE_WATCH:
+                return "WATCH";
+            case Configuration.UI_MODE_TYPE_VR_HEADSET:
+                return "VR_HEADSET";
+            default:
+                return "UNKNOWN(" + type + ')';
+        }
     }
 
     private static void display(Context context, StringBuilder out) {
@@ -253,21 +264,6 @@ public final class DeviceInfo {
 
     private static String mb(long bytes) {
         return (bytes / 1024L / 1024L) + " MB";
-    }
-
-    private static String joinAbis() {
-        String[] abis = Build.SUPPORTED_ABIS;
-        if (abis == null || abis.length == 0) {
-            return String.valueOf(Build.CPU_ABI);
-        }
-        StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < abis.length; i++) {
-            if (i > 0) {
-                builder.append(", ");
-            }
-            builder.append(abis[i]);
-        }
-        return builder.toString();
     }
 
     private static String version(Context context) {

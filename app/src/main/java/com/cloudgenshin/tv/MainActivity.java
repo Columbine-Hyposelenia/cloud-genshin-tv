@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.hardware.input.InputManager;
 import android.net.wifi.WifiManager;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -58,6 +59,8 @@ public class MainActivity extends Activity {
     private boolean mOverlayDismissable;
     private WifiManager.WifiLock mWifiLock;
     private boolean mWifiLockHeld;
+    private InputManager mInputManager;
+    private InputManager.InputDeviceListener mInputListener;
     private final Runnable mBackgroundProbe3s = new Runnable() {
         @Override
         public void run() {
@@ -209,6 +212,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         logEvent("LIFECYCLE onDestroy");
+        try {
+            if (mInputManager != null && mInputListener != null) {
+                mInputManager.unregisterInputDeviceListener(mInputListener);
+            }
+        } catch (Throwable ignored) {
+        }
         super.onDestroy();
     }
 
@@ -424,7 +433,44 @@ public class MainActivity extends Activity {
         mRoot.addView(mOverlay);
     }
 
+    private void registerInputDeviceListener() {
+        try {
+            mInputManager = (InputManager) getSystemService(INPUT_SERVICE);
+            if (mInputManager == null) {
+                return;
+            }
+            mInputListener = new InputManager.InputDeviceListener() {
+                @Override
+                public void onInputDeviceAdded(int deviceId) {
+                    if (mLogger != null) {
+                        mLogger.logDeviceEvent("DEV attach", deviceId);
+                    }
+                }
+
+                @Override
+                public void onInputDeviceRemoved(int deviceId) {
+                    if (mLogger != null) {
+                        mLogger.logEvent("DEV detach id=" + deviceId);
+                        mLogger.clearDeviceCache();
+                    }
+                }
+
+                @Override
+                public void onInputDeviceChanged(int deviceId) {
+                    if (mLogger != null) {
+                        mLogger.logDeviceEvent("DEV changed", deviceId);
+                        mLogger.clearDeviceCache();
+                    }
+                }
+            };
+            mInputManager.registerInputDeviceListener(mInputListener, null);
+        } catch (Throwable t) {
+            logEvent("DEV listener unavailable " + t.getClass().getName());
+        }
+    }
+
     private void buildInput() {
+        registerInputDeviceListener();
         mVirtualMouse = new VirtualMouse(mRoot, mGeckoView);
         mKeyboardRouter = new KeyboardRouter(mVirtualMouse);
         mKeyboardRouter.setPcMode(false);

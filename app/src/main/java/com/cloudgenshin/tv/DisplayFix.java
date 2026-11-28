@@ -86,6 +86,19 @@ public final class DisplayFix {
     }
 
     private void handleMessage(final Object message) {
+        try {
+            if (message instanceof JSONObject) {
+                JSONObject json = (JSONObject) message;
+                String type = json.optString("type", "");
+                if ("inputProbe".equals(type)) {
+                    InputLogger logger = InputLogger.get();
+                    if (logger != null) {
+                        logger.logEvent("WEB input " + json.optString("payload", ""));
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     public static boolean extensionLoaded() {

@@ -159,6 +159,9 @@ public final class LogServer {
             } else if (path.equals("/report.txt")) {
                 body = safeReport();
                 downloadName = stampName("cloudgenshin-report", ".txt");
+            } else if (path.equals("/diagnostics.txt")) {
+                body = safeReport() + "\n\n=== EVENT LOG ===\n" + safeEvents();
+                downloadName = stampName("cloudgenshin-diagnostics", ".txt");
             } else if (path.startsWith("/events")) {
                 body = safeEvents();
             } else {
@@ -226,6 +229,7 @@ public final class LogServer {
                 .append("h2{color:#8fb0e6}")
                 .append("</style></head><body>")
                 .append("<h1>Diagnostics</h1>")
+                .append("<a class=\"btn\" href=\"/diagnostics.txt\">Download all diagnostics (.txt)</a>")
                 .append("<a class=\"btn\" href=\"/events.txt\">Download event log (.log)</a>")
                 .append("<a class=\"btn\" href=\"/report.txt\">Download report (.txt)</a>")
                 .append("<h2>Report</h2><pre>").append(escapeHtml(report)).append("</pre>")

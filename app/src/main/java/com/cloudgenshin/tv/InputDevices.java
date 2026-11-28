@@ -18,10 +18,13 @@ public final class InputDevices {
     }
 
     public static boolean isPhysicalMouse(int deviceId, int eventSource) {
-        if (deviceId < 0) {
+        if (deviceId < 0 || deviceId == VirtualMouse.MOUSE_DEVICE_ID) {
             return false;
         }
         InputDevice device = safeDevice(deviceId);
+        if (device == null) {
+            return false;
+        }
         int sources = sources(device, eventSource);
         if (!has(sources, InputDevice.SOURCE_MOUSE)) {
             return false;
@@ -42,7 +45,7 @@ public final class InputDevices {
     }
 
     public static boolean isPhysicalKeyboard(int deviceId, int eventSource) {
-        if (deviceId < 0) {
+        if (deviceId < 0 || deviceId == VirtualMouse.MOUSE_DEVICE_ID) {
             return false;
         }
         InputDevice device = safeDevice(deviceId);

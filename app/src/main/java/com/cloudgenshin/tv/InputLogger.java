@@ -288,6 +288,18 @@ public final class InputLogger {
         enqueue(sb.toString());
     }
 
+    public void clearDeviceCache() {
+        mDeviceCache.clear();
+    }
+
+    public void logDeviceEvent(String text, int deviceId) {
+        StringBuilder sb = new StringBuilder();
+        stamp(sb);
+        sb.append(" EVENT ").append(text);
+        appendDevice(sb, deviceId);
+        enqueue(sb.toString());
+    }
+
     private void appendDevice(StringBuilder sb, int deviceId) {
         if (deviceId < 0) {
             sb.append(" src=unknown");
@@ -409,7 +421,7 @@ public final class InputLogger {
     }
 
     private static void appendSource(StringBuilder sb, int sources, int source, String label) {
-        if ((sources & source) != 0) {
+        if ((sources & source) == source) {
             if (sb.length() > 0) {
                 sb.append('|');
             }
@@ -554,6 +566,7 @@ public final class InputLogger {
         mEventCount.set(0);
         mWritten = 0L;
         mMotionSamples.clear();
+        mDeviceCache.clear();
         mMotionSeen = 0L;
         mMotionLogged = 0L;
         try {
