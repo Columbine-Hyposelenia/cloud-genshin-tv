@@ -1,0 +1,64 @@
+云·原神 TV 测试版本清单
+
+用途：登记输入路由与诊断定性阶段的 route/dbg 测试构建。本清单从 route1 开始登记；更早的 dbg 构建只查 git 历史，不补录到本表。
+
+通道约定：
+- 测试产物不在对话附件或本地交付物中发放。
+- 设备正式安装只通过设备已下载的安装器拉取仓库 master 主包通道。
+- 本表记录历史固定提交快照，用于回溯版本、哈希、改动范围和验收状态；安装器不会自动回拉历史提交主包。
+- 登记清单不修改应用 versionCode / versionName。
+
+当前 master 对照（不属于本表测试记录）：
+- 提交：14a21bdccf2fead9b2eba59a4e77570a45b211f9
+- versionName：1.0.11-route2
+- versionCode：17
+- 注意：首条 route1 是上一个历史快照，不要与当前 master 包混淆。
+
+================================================================================
+001 / route1（历史首版）
+================================================================================
+
+登记日期：2026-11-28
+提交：5b2ea742c63929767a507a7722a4f44a0aeca371
+提交信息：Route: keep controller remotes out of PC passthrough and route BACK to session history
+versionName：1.0.10-route1
+versionCode：16
+包名：com.cloudgenshin.tv
+ABI：armeabi-v7a
+
+主包快照：
+- 大小：84,727,482 bytes
+- SHA-256：7f080efc89160b40fc0c8edc4654adc319983637a24fa8f1c38210327b1f240c
+- 固定地址：https://raw.githubusercontent.com/Columbine-Hyposelenia/cloud-genshin-tv/5b2ea742c63929767a507a7722a4f44a0aeca371/dist/cloud-genshin.apk
+
+安装器快照：
+- 大小：136,729 bytes
+- SHA-256：5fd76e3e0386a4ee8ab57aab618aa8461607bdd614a8576b65012be25d2d836e
+- 固定地址：https://raw.githubusercontent.com/Columbine-Hyposelenia/cloud-genshin-tv/5b2ea742c63929767a507a7722a4f44a0aeca371/dist/cloud-genshin-installer.apk
+- 注意：该提交内安装器源码仍把主包地址指向 master；运行安装器会拉取当前 master 主包，不会自动回拉本历史快照。
+
+签名：
+- 证书 DN：CN=CloudGenshin, OU=Dev, O=CloudGenshin, L=Shenzhen, ST=Guangdong, C=CN
+- 证书 SHA-256：36a371249ecb7f24f10b76ad87862e4e4c8779b49fcf7958580c596e90e03c30
+
+状态：历史测试版本；已有未进游戏阶段真机日志；不是当前 master 安装包。
+
+本版改动范围：
+1. BACK 分支提前到 PC 直通判断之前。游戏模式走合成右键冲刺；非游戏模式只在 UP 阶段触发回退请求。
+2. session 已打开时回退调用 mSession.goBack()；session 未打开时 moveTaskToBack(true)；不再默认通过 onBackPressed() 销毁 Activity。
+3. PC 设备判断收紧为纯物理鼠标：设备非虚拟；sources 完整匹配 SOURCE_MOUSE；不含 DPAD/GAMEPAD/STYLUS/TOUCHSCREEN；vendorId 与 productId 非零。
+4. 遥控器方向键、DPAD_CENTER / ENTER 仍保留原有壳层路由。
+5. 物理鼠标移动、滚轮、左键点击链路相对上一诊断版未改动。
+
+真机证据：
+- 报告：cloudgenshin-report-20261128-093322.txt
+- 事件日志：cloudgenshin-events-20261128-093318.log
+- 报告版本：1.0.10-route1 (16)
+- 事件数：2113
+- activity finishing=false
+
+本版未处理事项：
+1. 物理键盘尚未纳入 PC 直通分类。
+2. 物理鼠标右键仍表现为按钮位 0x8 并伴随 KEYCODE_BACK，未映射为标准网页右键 0x2。
+3. 滚轮按下非标准位 0x20 未映射为标准中键。
+4. 未完成页面级 PointerLock、Pointer button、pointermove/pointerdown/pointerup 复核；壳层日志只能证明事件到达 GeckoView。
