@@ -23,6 +23,7 @@ public class KeyboardRouter {
         int keyCode = event.getKeyCode();
         int deviceId = event.getDeviceId();
         boolean pcDevice = mPcMode && InputDevices.isPcPhysical(deviceId, event.getSource());
+        boolean pcMouse = mPcMode && InputDevices.isPhysicalMouse(deviceId, event.getSource());
 
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             mLastKeyCode = keyCode;
@@ -47,7 +48,7 @@ public class KeyboardRouter {
             registerKeyboard(deviceId);
         }
 
-        if (pcDevice) {
+        if (pcMouse) {
             // Old USB mice synthesize BACK/MENU for right/middle buttons. In pure PC mode those
             // synthetic system keys must stay out of the page; the MotionEvent button bits are
             // normalized separately by MouseButtonMapper.
@@ -57,6 +58,9 @@ public class KeyboardRouter {
                     || keyCode == KeyEvent.KEYCODE_INFO) {
                 return true;
             }
+        }
+
+        if (pcDevice) {
             return false;
         }
 
