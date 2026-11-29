@@ -19,8 +19,8 @@ android {
         applicationId 'com.cloudgenshin.tv'
         minSdk 21
         targetSdk 22
-        versionCode 21
-        versionName '1.0.15-diagprobe2'
+        versionCode 22
+        versionName '1.0.16-pcmouse1'
         ndk {
             abiFilters 'armeabi-v7a'
         }

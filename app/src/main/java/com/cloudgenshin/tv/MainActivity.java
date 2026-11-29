@@ -679,6 +679,18 @@ public class MainActivity extends Activity {
         return holder[0] != null ? holder[0] : "report timed out on main thread";
     }
 
+    private MotionEvent normalizeMouseButtons(MotionEvent event) {
+        boolean pcMode = mKeyboardRouter != null && mKeyboardRouter.isPcMode();
+        MotionEvent normalized = MouseButtonMapper.normalize(event, pcMode);
+        if (normalized != event && mLogger != null) {
+            mLogger.logEvent("MOUSE map dev=" + event.getDeviceId()
+                    + " raw=0x" + Integer.toHexString(event.getButtonState())
+                    + " mapped=0x" + Integer.toHexString(normalized.getButtonState())
+                    + " action=" + event.getAction());
+        }
+        return normalized;
+    }
+
     private void logEvent(String text) {
         if (mLogger != null) {
             mLogger.logEvent(text);
@@ -843,18 +855,20 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        MotionEvent mapped = normalizeMouseButtons(event);
         if (mLogger != null) {
             mLogger.logMotion(event, mInputState, "activity-generic");
         }
-        return super.dispatchGenericMotionEvent(event);
+        return super.dispatchGenericMotionEvent(mapped);
     }
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
+        MotionEvent mapped = normalizeMouseButtons(event);
         if (mLogger != null) {
             mLogger.logMotion(event, mInputState, "activity-touch");
         }
-        return super.dispatchTouchEvent(event);
+        return super.dispatchTouchEvent(mapped);
     }
 
     @Override

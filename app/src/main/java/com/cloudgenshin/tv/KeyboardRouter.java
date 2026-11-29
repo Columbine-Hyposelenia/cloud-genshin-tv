@@ -48,6 +48,15 @@ public class KeyboardRouter {
         }
 
         if (pcDevice) {
+            // Old USB mice synthesize BACK/MENU for right/middle buttons. In pure PC mode those
+            // synthetic system keys must stay out of the page; the MotionEvent button bits are
+            // normalized separately by MouseButtonMapper.
+            if (keyCode == KeyEvent.KEYCODE_BACK
+                    || keyCode == KeyEvent.KEYCODE_MENU
+                    || keyCode == KeyEvent.KEYCODE_SETTINGS
+                    || keyCode == KeyEvent.KEYCODE_INFO) {
+                return true;
+            }
             return false;
         }
 
