@@ -16,11 +16,13 @@ public class MainActivity extends Activity {
             "https://raw.githubusercontent.com/Columbine-Hyposelenia/cloud-genshin-tv/master/dist/cloud-genshin.apk";
 
     private static final String[] MIRRORS = {
-            "https://edgeone.gh-proxy.com/" + RAW,
             "https://gh-proxy.com/" + RAW,
+            "https://edgeone.gh-proxy.org/" + RAW,
+            "https://cdn.gh-proxy.org/" + RAW,
+            "https://hk.gh-proxy.org/" + RAW,
+            RAW,
             "https://ghfast.top/" + RAW,
             "https://gh.nxnow.top/" + RAW,
-            RAW,
     };
 
     private TextView mStatus;

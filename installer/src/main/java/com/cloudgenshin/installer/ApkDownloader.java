@@ -5,6 +5,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -15,6 +16,7 @@ import java.net.URL;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.security.KeyManagementException;
+import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
 import javax.net.ssl.HttpsURLConnection;
@@ -48,6 +50,9 @@ public class ApkDownloader {
     private static final int SEGMENTS = 4;
     private static final long MIN_SEGMENTED_TOTAL = 8L * 1024 * 1024;
     private static final long MIN_FILE = 1L * 1024 * 1024;
+    private static final long EXPECTED_SIZE = 84735471L;
+    private static final String EXPECTED_SHA256 =
+            "9f3754d9ea88cf845900b188b1dd67e0ec76e1f41ba0ae7d88601828e6a73c76";
 
     private final Context mContext;
     private final Handler mMain = new Handler(Looper.getMainLooper());
@@ -80,6 +85,9 @@ public class ApkDownloader {
                             return;
                         }
                         lastError = error;
+                        if (isIntegrityError(error)) {
+                            break;
+                        }
                         if (attempt < MAX_ATTEMPTS) {
                             postStatus(listener, label + " retry... " + error);
                             sleep(RETRY_DELAY);
@@ -223,6 +231,9 @@ public class ApkDownloader {
         if (mCancelled) {
             return "cancelled";
         }
+        if (isIntegrityError(segmented)) {
+            return segmented;
+        }
         postStatus(listener, label + ": parallel failed (" + segmented + "), retrying plain...");
         return attemptPlain(url, listener, label);
     }
@@ -309,17 +320,18 @@ public class ApkDownloader {
                 return "incomplete: expected " + total + " got " + actual;
             }
             if (!hasZipMagic(target)) {
+                target.delete();
                 return "not a valid apk";
+            }
+            String integrityError = verifyPackage(target);
+            if (integrityError != null) {
+                return integrityError;
             }
             postProgress(listener, 100);
             postReady(listener, target.getAbsolutePath());
             return null;
         } catch (Throwable throwable) {
-            String message = throwable.getMessage();
-            if (message == null || message.length() == 0) {
-                message = throwable.getClass().getSimpleName();
-            }
-            return message;
+            return describeError(throwable);
         } finally {
             closeQuietly(input);
             if (connection != null) {
@@ -384,11 +396,7 @@ public class ApkDownloader {
             }
             return null;
         } catch (Throwable throwable) {
-            String message = throwable.getMessage();
-            if (message == null || message.length() == 0) {
-                message = throwable.getClass().getSimpleName();
-            }
-            return message;
+            return describeError(throwable);
         } finally {
             closeQuietly(input);
             if (connection != null) {
@@ -484,16 +492,17 @@ public class ApkDownloader {
                 return "incomplete: expected " + total + " got " + actual;
             }
             if (!hasZipMagic(target)) {
+                target.delete();
                 return "not a valid apk";
+            }
+            String integrityError = verifyPackage(target);
+            if (integrityError != null) {
+                return integrityError;
             }
             postReady(listener, target.getAbsolutePath());
             return null;
         } catch (Throwable throwable) {
-            String message = throwable.getMessage();
-            if (message == null || message.length() == 0) {
-                message = throwable.getClass().getSimpleName();
-            }
-            return message;
+            return describeError(throwable);
         } finally {
             closeQuietly(input);
             if (connection != null) {
@@ -542,9 +551,9 @@ public class ApkDownloader {
     }
 
     private boolean hasZipMagic(File file) {
-        java.io.FileInputStream stream = null;
+        FileInputStream stream = null;
         try {
-            stream = new java.io.FileInputStream(file);
+            stream = new FileInputStream(file);
             int b0 = stream.read();
             int b1 = stream.read();
             int b2 = stream.read();
@@ -555,6 +564,78 @@ public class ApkDownloader {
         } finally {
             closeQuietly(stream);
         }
+    }
+
+    private String verifyPackage(File file) {
+        long actual = file.length();
+        if (actual != EXPECTED_SIZE) {
+            file.delete();
+            return "size mismatch: expected " + EXPECTED_SIZE + " got " + actual;
+        }
+
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException exception) {
+            return describeError(exception);
+        }
+
+        InputStream input = null;
+        try {
+            input = new FileInputStream(file);
+            byte[] buffer = new byte[65536];
+            int read;
+            while ((read = input.read(buffer)) > 0) {
+                digest.update(buffer, 0, read);
+            }
+        } catch (IOException exception) {
+            return describeError(exception);
+        } finally {
+            closeQuietly(input);
+        }
+
+        byte[] hash = digest.digest();
+        StringBuilder hex = new StringBuilder(hash.length * 2);
+        for (byte value : hash) {
+            hex.append(Character.forDigit((value >> 4) & 0x0F, 16));
+            hex.append(Character.forDigit(value & 0x0F, 16));
+        }
+        if (!EXPECTED_SHA256.equalsIgnoreCase(hex.toString())) {
+            file.delete();
+            return "sha256 mismatch";
+        }
+        return null;
+    }
+
+    private boolean isIntegrityError(String error) {
+        return error != null
+                && (error.startsWith("sha256 mismatch")
+                || error.startsWith("size mismatch"));
+    }
+
+    private static String describeError(Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            if (current instanceof java.security.cert.CertificateException
+                    || current instanceof javax.net.ssl.SSLHandshakeException) {
+                return "TLS certificate/handshake failed";
+            }
+            if (current instanceof java.net.UnknownHostException) {
+                return "DNS lookup failed";
+            }
+            if (current instanceof java.net.SocketTimeoutException) {
+                return "network timeout";
+            }
+            if (current instanceof java.net.ConnectException) {
+                return "connection failed";
+            }
+            current = current.getCause();
+        }
+        String message = throwable.getMessage();
+        if (message == null || message.length() == 0) {
+            return throwable.getClass().getSimpleName();
+        }
+        return message;
     }
 
     private void applyTls12(HttpsURLConnection connection) {
